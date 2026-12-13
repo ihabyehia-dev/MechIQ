@@ -8,7 +8,7 @@ _REQUIRED = frozenset({"observation_id", "key", "source", "validity"})
 _FIELDS = _REQUIRED | {"value", "unit", "observed_at", "reason"}
 _TIMESTAMP = re.compile(
     r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
-    r"(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})", re.ASCII
+    r"(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])", re.ASCII
 )
 
 

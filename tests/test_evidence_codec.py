@@ -37,7 +37,9 @@ class CodecTests(unittest.TestCase):
                     validity="unknown")
         for extra in ({"unexpected": 1}, {"value": False}, {"source": "guess"},
                       {"observed_at": "2026-01-01T12:00:00"},
-                      {"observed_at": "2026-02-30T12:00:00Z"}):
+                      {"observed_at": "2026-02-30T12:00:00Z"},
+                      {"observed_at": "2026-01-01T12:00:00+00:60"},
+                      {"observed_at": "2026-01-01T12:00:00+24:00"}):
             with self.subTest(extra=extra), self.assertRaises(ValueError):
                 decode_observation(base | extra)
         with self.assertRaises(ValueError):
