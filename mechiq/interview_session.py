@@ -18,6 +18,7 @@ class EventKind(Enum):
     ANSWER = "answer"
     CORRECTION = "correction"
     SAFETY = "safety"
+    RESUME = "resume"
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,6 +37,13 @@ class InterviewEvent:
 
 
 def _apply(state: dict[str, str], event: InterviewEvent) -> dict[str, str]:
+    if event.kind is EventKind.RESUME:
+        if event.question_id != "session" or event.value != "recheck":
+            raise ValueError("Invalid resume event")
+        if any(state.get(key) == Presence.PRESENT.value for key in _SAFETY_IDS):
+            return dict(state)
+        return {key: value for key, value in state.items()
+                if key != "parked" and key not in _SAFETY_IDS}
     if event.kind is EventKind.ANSWER:
         return answer_question(state, event.question_id, event.value)
     if event.kind is EventKind.SAFETY:
@@ -44,17 +52,21 @@ def _apply(state: dict[str, str], event: InterviewEvent) -> dict[str, str]:
         raise ValueError("Correct an existing non-safety answer; use a safety event for hazards")
     if any(state.get(key) == Presence.PRESENT.value for key in _SAFETY_IDS):
         raise ValueError("Urgent hazard is latched; a new professionally reviewed case is required")
-    # Retain previous facts only up to the corrected answer. Preserve all safety
-    # observations, including reports supplied out of order through safety events.
-    # Reconstruct their original order so regular questions remain deterministic.
-    prior = {}
-    before = True
-    for key, value in state.items():
+    # Reconstruct the active question path, not dictionary insertion order.
+    # Retain every safety report; a paused session must complete its fresh
+    # safety screen before corrections to diagnostic facts can proceed.
+    prior = {key: value for key, value in state.items() if key in _SAFETY_IDS}
+    for _ in range(len(state) + 1):
+        step = next_step(prior)
+        if step.question is None:
+            break
+        key = step.question.id
         if key == event.question_id:
-            before = False
-        elif before or key in _SAFETY_IDS:
-            prior[key] = value
-    return answer_question(prior, event.question_id, event.value)
+            return answer_question(prior, key, event.value)
+        if key not in state:
+            break
+        prior = answer_question(prior, key, state[key])
+    raise ValueError("Complete any pending safety screening before correcting an answer")
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,12 +108,7 @@ class InterviewSession:
         return InterviewSession(self.events + (InterviewEvent(EventKind.SAFETY, flag.value, presence.value),))
 
     def resume(self) -> "InterviewSession":
-        """Reconfirm the user is safely parked before resuming a saved session.
-
-        This intentionally drops downstream non-safety answers through a
-        correction. Previously recorded urgent hazards remain latched.
-        """
-        state = self.answers
-        if "parked" not in state or any(state.get(key) == Presence.PRESENT.value for key in _SAFETY_IDS):
-            return self
-        return self.correct("parked", "unknown")
+        """Require fresh parking and safety confirmation; retain historical facts."""
+        return InterviewSession(self.events + (
+            InterviewEvent(EventKind.RESUME, "session", "recheck"),
+        ))

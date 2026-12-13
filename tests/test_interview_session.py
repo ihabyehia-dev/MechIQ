@@ -60,10 +60,16 @@ class InterviewSessionTests(unittest.TestCase):
     def test_resume_requires_fresh_parking_confirmation(self):
         s = ready().answer("cranking", "slow_crank")
         paused = s.resume()
-        self.assertIs(paused.step().status, InterviewStatus.STOP)
-        self.assertNotIn("cranking", paused.answers)
-        resumed = paused.correct("parked", "yes")
-        self.assertEqual(resumed.step().question.id, "make")
+        self.assertEqual(paused.step().question.id, "parked")
+        self.assertEqual(paused.answers["cranking"], "slow_crank")
+        resumed = paused.answer("parked", "yes")
+        for flag in SafetyFlag:
+            self.assertEqual(resumed.step().question.id, flag.value)
+            resumed = resumed.answer(flag.value, "absent")
+        self.assertEqual(resumed.step().question.id, "start_sound")
+        revised = resumed.correct("cranking", "normal_crank")
+        self.assertEqual(revised.step().question.id, "start_outcome")
+        self.assertEqual(InterviewSession(revised.events).answers, revised.answers)
 
     def test_invalid_event_history_is_rejected(self):
         with self.assertRaises(ValueError):
@@ -72,6 +78,8 @@ class InterviewSessionTests(unittest.TestCase):
             InterviewSession([])
         with self.assertRaises(ValueError):
             InterviewSession().correct("category", "starting")
+        with self.assertRaises(ValueError):
+            InterviewSession((InterviewEvent(EventKind.RESUME, "session", "skip"),))
         event = InterviewEvent(EventKind.SAFETY, "fire_or_smoke", "absent")
         with self.assertRaises(ValueError):
             InterviewSession((event,) * 129)

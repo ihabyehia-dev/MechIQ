@@ -15,9 +15,9 @@ urgent hazard cannot be erased by a correction.
 
 The model supports in-memory replay, not a database or authentication layer.
 Do not trust event history from a client as proof of a safety assessment.
-Before resuming a saved session, call resume and obtain a fresh parking
-confirmation. This conservative initial version intentionally discards later
-non-safety answers on resume. Previously supplied safety observations still
-describe historical reports, not proof that conditions have not changed.
+Before resuming a saved session, call resume to require fresh parking and
+safety confirmation. Previously reported urgent hazards remain latched.
+Other historical diagnostic answers are retained; the user can correct
+outdated details before relying on any new advisory.
 
 No personal information is sent to a model or network service.
