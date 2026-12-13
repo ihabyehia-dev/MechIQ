@@ -4,7 +4,17 @@
 
 An experimental, evidence-grounded automotive diagnostic agent. MechIQ aims to organize symptoms, vehicle context, diagnostic trouble codes and read-only measurements into prioritized, explainable diagnostic hypotheses.
 
-> **Development status:** design and engineering foundation. No validated diagnostic engine, vehicle connection, or repair recommendation system is available yet.
+> **Development status:** interactive research prototype. No validated diagnostic engine, vehicle connection, or repair recommendation system is available yet.
+
+## Try the local interview
+
+With Python 3.12 or newer, run from the repository root:
+
+```sh
+python -m mechiq.interview_cli
+```
+
+The interview accepts structured answers, tracks context and supports corrections during a session. It offers broad inspection areas, not confirmed faults or repair instructions. See the [interview guide](docs/interactive-interview.md).
 
 ## Scope
 
@@ -17,4 +27,4 @@ An experimental, evidence-grounded automotive diagnostic agent. MechIQ aims to o
 
 See the [diagnostic and safety contract](docs/diagnostic-contract.md) for the evidence model, release gates and initial implementation sequence.
 
-MechIQ is a private research project, not a replacement for a qualified mechanic or emergency assistance.
+MechIQ is a public research prototype, not a replacement for a qualified mechanic or emergency assistance.
