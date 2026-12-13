@@ -6,7 +6,7 @@ Run the dependency-free prototype from the repository root:
 python -m mechiq.interview_cli
 ```
 
-The interview collects vehicle details, explicitly screens urgent safety indicators, then selects questions based on the concern and previous answers. For example, a conventional engine reported to crank slowly triggers different follow-ups from one reported to crank normally. Noise and drivability have separate paths. Unknown or unsupported inputs can result in abstention. A new urgent safety report must interrupt the interview.
+The interview collects vehicle details, explicitly screens urgent safety indicators, then selects questions based on the concern and previous answers. For example, a conventional engine reported to crank slowly triggers different follow-ups from one reported to crank normally. Noise and drivability have separate paths. Unknown or unsupported inputs can result in abstention. A new urgent safety report must interrupt the interview. In the CLI, enter a command such as `hazard overheating_warning` at any prompt; the available flags are listed at startup. Free-form descriptions are stored, not interpreted, so users must explicitly answer safety questions or use the hazard command.
 
 The reusable question planner accepts structured, already interpreted answers. It can prefill previously supplied vehicle details and avoid asking the same question twice. The CLI currently accepts documented choices, not arbitrary conversational interpretations. It is local, in-memory and does not connect to a vehicle, service or model.
 

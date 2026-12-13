@@ -79,3 +79,16 @@ class InterviewTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             next_step({"parked": True})
         self.assertIs(next_step(ready("other")).status, InterviewStatus.INCOMPLETE)
+
+class InterviewCLITests(unittest.TestCase):
+    def test_new_hazard_interrupts_cli_without_further_input(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from unittest.mock import patch
+        from mechiq.interview_cli import main
+        output = StringIO()
+        with patch("builtins.input", side_effect=["yes", "hazard overheating_warning"]) as read:
+            with redirect_stdout(output):
+                self.assertEqual(main(), 0)
+        self.assertEqual(read.call_count, 2)
+        self.assertNotIn("What is the vehicle make?", output.getvalue())
