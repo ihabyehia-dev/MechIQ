@@ -17,7 +17,7 @@ class DisagreementTests(unittest.TestCase):
         evidence = EvidenceCollection((item("a", 10, unit="rpm"),
                                        item("b", 10.0, unit="rpm"),
                                        item("c", 11, unit="rpm")))
-        result = find_disagreements(evidence)
+        result = find_disagreements(evidence, scalar_keys=frozenset({"sensor.value"}))
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0].observation_ids, ("a", "b", "c"))
 
@@ -29,12 +29,18 @@ class DisagreementTests(unittest.TestCase):
             item("f", None, unit="rpm", validity=EvidenceValidity.UNKNOWN),
             item("g", False), item("h", 1),
         ))
-        self.assertEqual(find_disagreements(evidence), ())
+        self.assertEqual(find_disagreements(evidence, scalar_keys=frozenset({"sensor.value"})), ())
 
     def test_boolean_and_text_are_distinct_categories(self):
         result = find_disagreements(EvidenceCollection((
             item("a", True), item("b", False),
             item("c", "yes"), item("d", "no"),
-        )))
+        )), scalar_keys=frozenset({"sensor.value"}))
         self.assertEqual(tuple(group.observation_ids for group in result),
                          (("a", "b"), ("c", "d")))
+
+    def test_multivalued_keys_are_not_implicitly_compared(self):
+        records = EvidenceCollection((item("a", "P0123"), item("b", "U0100")))
+        self.assertEqual(find_disagreements(records, scalar_keys=frozenset()), ())
+        with self.assertRaises(TypeError):
+            find_disagreements(records, scalar_keys={"sensor.value"})
