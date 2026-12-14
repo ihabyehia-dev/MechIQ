@@ -6,6 +6,7 @@ from threading import Lock
 from mechiq.interview_evidence import interview_evidence
 from mechiq.interview_session import InterviewSession
 from mechiq.safety import Presence, SafetyFlag
+from mechiq.mech_safety_text import reported_hazard
 
 
 class RequestError(ValueError):
@@ -18,6 +19,7 @@ class RequestError(ValueError):
 class Case:
     session: InterviewSession = InterviewSession()
     revision: int = 0
+    generation: int = 0
 
     @property
     def urgent(self) -> bool:
@@ -29,7 +31,7 @@ def snapshot(token: str, case: Case) -> dict:
     question = step.question
     evidence = interview_evidence(case.session, snapshot_id=f"{token[:12]}-{case.revision}")
     return {
-        "session": token, "revision": case.revision,
+        "session": token, "revision": case.revision, "generation": case.generation,
         "mode": "rule_based", "urgent": case.urgent,
         "status": step.status.value, "message": step.message,
         "question": None if question is None else {
@@ -77,6 +79,11 @@ class CaseStore:
             raise RequestError("Unknown action.")
         if kind in {"read", "resume", "reset"} and (key or value):
             raise RequestError("Unexpected action values.")
+        # Free-text structured answers cannot bypass the same hazard screen.
+        if kind in {"answer", "correct"}:
+            detected = reported_hazard(value)
+            if detected is not None:
+                kind, key, value = "hazard", detected.value, "present"
         with self._lock:
             case = self._cases.get(token)
             if case is None:
@@ -110,7 +117,7 @@ class CaseStore:
                     session = case.session.answer(key, value)
                 else:
                     session = case.session.correct(key, value)
-            updated = Case(session, case.revision + 1)
+            updated = Case(session, case.revision + 1, case.generation + (kind == "reset"))
             result = snapshot(token, updated)
             self._cases[token] = updated
             return result
