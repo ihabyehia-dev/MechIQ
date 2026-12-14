@@ -14,7 +14,7 @@ An experimental, evidence-grounded automotive diagnostic agent. MechIQ aims to o
 python -m mechiq.makai_web --photos
 ```
 
-Open http://127.0.0.1:8765. The black-and-orange website has one **Ask MECH AI** launcher, opening an animated, opaque centered chat over a blurred backdrop. A configured local Ollama model provides multi-turn automotive conversation; optional server-side Brave Search supplies validated source links. Without a model, the assistant clearly identifies its limited offline mode. Model and search credentials are not included. The catalog remains illustrative, with no commercial inventory or verified fitment. See the [PowerShell setup, connection checks, privacy boundary, and testing guide](docs/makai-web.md).
+Open http://127.0.0.1:8765. The black/charcoal website combines red performance highlights, blue controls, teal garage panels, and violet and amber category accents. It has one **Ask MECH AI** launcher, opening an animated, opaque centered chat over a blurred backdrop. A configured local Ollama model provides multi-turn automotive conversation; optional server-side Brave Search supplies validated source links. Without a model, the assistant clearly identifies its limited offline mode. Model and search credentials are not included. The catalog remains illustrative, with no commercial inventory or verified fitment. See the [PowerShell setup, connection checks, privacy boundary, and testing guide](docs/makai-web.md).
 
 ## Reliability foundation
 

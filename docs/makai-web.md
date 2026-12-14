@@ -236,9 +236,12 @@ Internal page navigation retains this tab's state. Enter sends; Shift+Enter inse
 a newline; IME composition is preserved. Stop, retry, and explicit new-conversation
 controls handle the request lifecycle.
 
-The site uses a consolidated black/charcoal/orange palette, dark native controls,
-readable text and focus states, and original photo colors. Source links are rendered
-from validated records; model HTML is displayed as text, never executed.
+The site keeps a black/charcoal foundation with blue controls and links, red
+performance highlights, teal garage panels, and violet AI details. Category cards,
+component tags, and selected category filters share red, blue, teal, violet, or
+amber accents. Dark native controls, readable text and focus states, original photo
+colors, and distinct urgent/warning treatments remain consistent. Source links
+are rendered from validated records; model HTML is displayed as text, never executed.
 
 ## Configuration reference
 

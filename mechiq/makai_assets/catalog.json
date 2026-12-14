@@ -5,7 +5,7 @@
       "name": "Engine & performance",
       "description": "Powertrain fundamentals",
       "photo": "engine",
-      "tone": "blue"
+      "tone": "red"
     },
     {
       "id": "exhausts",
@@ -33,7 +33,7 @@
       "name": "Brakes",
       "description": "Stopping systems",
       "photo": "brake-disc",
-      "tone": "red"
+      "tone": "blue"
     },
     {
       "id": "suspension",
@@ -47,7 +47,7 @@
       "name": "Electrical",
       "description": "Starting and charging",
       "photo": "battery",
-      "tone": "orange"
+      "tone": "violet"
     },
     {
       "id": "drivetrain",
