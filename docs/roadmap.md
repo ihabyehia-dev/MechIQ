@@ -8,7 +8,7 @@ The objective is an explainable automotive assistant with deterministic safety, 
 
 | Phase | Status | Current boundary |
 | --- | --- | --- |
-| 1. Foundation and reliability | **Local implementation verified; final browser/CI gates pending** | 246 local tests pass, including 80 added regressions. The modified UI and hosted candidate checks still require verification. |
+| 1. Foundation and reliability | **Implemented and verified within the local-preview scope** | 246 tests, including 80 added regressions; nine candidate GitHub checks passed; actual Chromium behavior and representative screenshots inspected. |
 | 2. Advanced AI architecture | Planned; some provider and conversation foundations already exist | Model-independent work can proceed without Ollama. Live evaluation is blocked until a model is available. |
 | 3. Diagnostic intelligence | Planned; independent core libraries already exist | Current guided interview offers broad inspection areas; unified evidence-linked reasoning is not implemented. |
 | 4. Professional full-stack architecture | Planned | No durable database, migrations, user accounts, or multi-user authorization is claimed. |
@@ -42,9 +42,9 @@ Every phase needs a focused implementation, regression tests, a review of releva
 7. Actual browser checks verify recovery/handoff controls, explicit clearing, urgent vehicle restrictions, and repeated hazard reporting, including keyboard and mobile interactions. Screenshots support visual claims. Missing browser dependencies are reported as a blocked gate.
 8. The security/diff review confirms server enforcement, finite retention, no credentials, and no unrelated files. The documented limits still state that the preview has no durable records or user accounts.
 
-**Current verification:** the complete local suite passes 246 tests on Python 3.12.16. Python compilation, both JavaScript syntax checks, the whitespace check, and independent follow-up checks of the four vehicle-integrity fixes passed. The [audit](phase-1-audit.md#phase-1-verification-gates) records the results and remaining gates.
+**Current verification:** the complete local suite passes 246 tests on Python 3.12.16. Python compilation, both JavaScript syntax checks, whitespace checks, independent vehicle-integrity review, all four hosted Python matrix jobs, actual Chromium acceptance, and CodeQL checks passed. The browser generated 47 screenshots; representative desktop/mobile/tablet views were inspected. The [audit](phase-1-audit.md#phase-1-verification-gates) identifies the implementation commit, CI runs, evidence, and remaining limits.
 
-**Completion gate:** actual verification of the modified browser UI and hosted checks on the published candidate must be recorded before Phase 1 is marked complete. Ollama and paid API credentials are not prerequisites for these deterministic fixes.
+**Completion gate satisfied for the recorded implementation candidate.** Recheck any subsequent PR head before merge. Ollama and paid API credentials were not prerequisites for these deterministic fixes; their absence continues to block real-model and live-search evaluation.
 
 ## Phase 2 — Advanced AI architecture
 

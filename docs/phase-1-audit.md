@@ -4,7 +4,7 @@ Audit date: **14 December 2026**.
 
 Baseline: [`f2664427659894156199eb4d1af275bb3a7a25b0`](https://github.com/ihabyehia-dev/MechIQ/commit/f2664427659894156199eb4d1af275bb3a7a25b0), verified as both the latest remote `main` and the local starting revision. The earlier audit named the same revision; its reported results were not treated as a new verification run.
 
-**Status: Phase 1 changes pass local verification; the modified browser and hosted CI gates remain pending.** This document separates baseline findings, the implementation, and remaining release gates. Passing tests on the earlier `main` does not validate the modified working tree. See the [six-phase roadmap](roadmap.md) for later work.
+**Status: Phase 1 implementation and scoped software verification are complete.** The implementation candidate, its hosted checks, and reviewed browser evidence are identified below. This document separates baseline findings, implemented corrections, and remaining product limits. See the [six-phase roadmap](roadmap.md) for later work; this completion does not claim a production service or automotive validation.
 
 ## Verified baseline
 
@@ -44,7 +44,7 @@ Controls that already worked were retained: malformed structured model output re
 
 ### Findings from independent integration review
 
-The following four defects were reproduced while reviewing the first combined Phase 1 implementation. They are follow-up integration findings, separate from the frozen baseline results above. All four were fixed, covered by regressions, and independently rechecked through synthetic `CaseStore`/`ChatService` calls. Browser verification remains a separate gate.
+The following defects were reproduced while reviewing the combined Phase 1 implementation. They are follow-up integration findings, separate from the frozen baseline results above. The fixes have regression coverage at the applicable API or browser boundary. R1–R4 were independently rechecked through synthetic `CaseStore`/`ChatService` calls; browser verification remains a separate gate.
 
 | ID / priority | Reproduced behavior | Selected correction |
 | --- | --- | --- |
@@ -52,6 +52,9 @@ The following four defects were reproduced while reviewing the first combined Ph
 | R2 / P1 | Sending an explicit empty garage selection left the earlier vehicle, notes, and transcript in the next prompt. | Distinguish an omitted selection from an explicit clear. When no urgent report exists, clearing the selection removes obsolete case and conversation context, including when the generated reply is rejected. |
 | R3 / P0 | Rebinding an urgent case from vehicle A to B and reporting the same flag for B retained only A's first report: case/flag deduplication hid the second vehicle's report. | Keep one vehicle per urgent case. Reject replacement or clearing of known identity/configuration fields with `409 vehicle_context_locked`; a different vehicle needs an independent case. Apply this restriction to stale-revision hazard reports as well. |
 | R4 / P1 | Adding a previously unknown vehicle field changed the snapshot without incrementing its revision. An exact retry of an older request then returned an obsolete vehicle snapshot with the same revision. | Every actual stored vehicle-context change advances the revision. An unchanged selection remains idempotent; cached replies cannot pass stale-state checks after context changes. |
+| R5 / P0 | A pending garage edit could be bypassed by the guided-answer shortcut or explicit hazard form, attaching a new answer or report to the previous vehicle. | Pause ordinary guided mutations until the selection is applied. Include the pending vehicle in one atomic hazard action; keep immediate local urgent guidance. Browser checks cover both paths with separate synthetic vehicle cases. |
+| R6 / P1 | A rejected answer containing fallback search-result citations received the status “Answer with sources.” | Give rejection status priority over citation presence. The synthetic browser fixture requires the rejection label and retry control. |
+| R7 / P1 | A lost transition receipt became unrecoverable when its successor expired; a same-token reset also made refresh repeat an obsolete generation indefinitely. | Return a limited successor recovery handoff for an exact transition retry, never an active fabricated snapshot. Reads omit the mutation generation fence and clear obsolete proposals/retry context after observing a newer generation. |
 
 ### Limitations and proposed features
 
@@ -150,20 +153,30 @@ Official sources reviewed on 14 December 2026. The decisions are MechIQ's engine
 
 ## Phase 1 verification gates
 
-The complete post-change local run passed **246 tests in 1.550 seconds on Python 3.12.16** on 14 December 2026. This includes the original 166 tests and **80 added regressions: 33 lifecycle, 25 response-integrity, and 22 safety tests**. Python compilation for `mechiq`, `tests`, and `browser_tests`, syntax checks for both JavaScript modules, and `git diff --check` also passed. These results describe the verified Phase 1 working tree; candidate CI must be checked on the subsequently published revision. The test duration is not an application or model benchmark.
+The complete post-change local run passed **246 tests in 1.550 seconds on Python 3.12.16** on 14 December 2026. This includes the original 166 tests and **80 added regressions: 33 lifecycle, 25 response-integrity, and 22 safety tests**. Python compilation for `mechiq`, `tests`, and `browser_tests`, syntax checks for both JavaScript modules, and `git diff --check` also passed. The verified implementation was published as [`111adb50d042aae45aeafb8b262f764471426f44`](https://github.com/ihabyehia-dev/MechIQ/commit/111adb50d042aae45aeafb8b262f764471426f44) in [PR #35](https://github.com/ihabyehia-dev/MechIQ/pull/35). The test duration is not an application or model benchmark.
 
 Independent follow-up calls also confirmed that guided corrections survive unchanged garage drafts, explicit clearing removes obsolete prompt context, additive context changes reject obsolete cached replies, the urgent vehicle lock preserves original provenance, and a lost transition response leading to an expired successor requires explicit recovery.
 
-Phase 1 is not marked complete while the modified browser and hosted checks below remain unverified:
+That implementation candidate passed **all nine GitHub checks**: four Python/OS matrix checks, the Chromium browser check, three language-specific CodeQL analysis checks, and the CodeQL summary. This verification-record update changes documentation only. Any subsequent PR head must pass the applicable checks again before merge.
 
 | Gate | Required evidence | Current status |
 | --- | --- | --- |
-| Full Python verification | `compileall`, complete suite, and the tested tree | Passed locally: 246 tests; compilation passed. Hosted candidate matrix pending. |
-| Lifecycle and concurrency | Controlled-clock expiry, capacity, recovery, explicit successor handoff after a lost transition response, generation races, duplicate requests, and cancellation/shutdown tests | Passed in the combined local suite, including 29 new lifecycle regressions. |
-| Safety end to end | Sequential/concurrent/compound flags; duplicates; full history; per-case provenance; recovery without clearing; urgent vehicle lock and additive unknown context | Engine/API regressions and independent vehicle checks passed; modified browser verification pending. |
+| Full Python verification | `compileall`, complete suite, and the tested tree | Passed locally: 246 tests; compilation passed. [Hosted Windows/Ubuntu × Python 3.12/3.13 matrix passed](https://github.com/ihabyehia-dev/MechIQ/actions/runs/49323453333). |
+| Lifecycle and concurrency | Controlled-clock expiry, capacity, recovery, explicit successor handoff after a lost transition response, generation races, duplicate requests, and cancellation/shutdown tests | Passed in the combined suite, including 33 new lifecycle regressions; the real browser exercised recovery and transition handoff. |
+| Safety end to end | Sequential/concurrent/compound flags; duplicates; full history; per-case provenance; recovery without clearing; urgent vehicle lock and additive unknown context | Engine/API regressions, independent vehicle checks, all-five-hazard browser checks, and atomic pending-vehicle hazard association passed. |
 | Response and memory integrity | Unsafe/invalid/uncited rejection, extraction validation, guided corrections versus unchanged garage drafts, explicit clearing, revision integrity, and cancellation after compaction | Passed in the combined local suite using synthetic providers, including 25 new response-integrity regressions. |
-| Browser behavior | Actual Chromium rendering, recovery controls, queued hazards, one chat launcher, keyboard/mobile behavior, screenshots where UI changed | Pending; local browser executable absent at baseline |
-| Security review | Complete diff, server boundaries, retained data limits, no credential or unrelated artifact changes | Focused boundary review and whitespace check completed; final publication review and candidate CodeQL checks pending. |
+| Browser behavior | Actual Chromium rendering, recovery controls, queued hazards, one chat launcher, keyboard/mobile behavior, screenshots where UI changed | [Hosted Chromium acceptance passed](https://github.com/ihabyehia-dev/MechIQ/actions/runs/49323453308). It produced 47 screenshots; representative desktop, mobile, narrow-mobile, and tablet images were inspected. |
+| Security review | Complete diff, server boundaries, retained data limits, no credential or unrelated artifact changes | Boundary/diff review passed. [CodeQL analysis passed](https://github.com/ihabyehia-dev/MechIQ/actions/runs/49323444622), together with the candidate's CodeQL summary check. No new dependencies, credentials, production server exposure, or database files were introduced. |
 | Live model and search | Configured local model and authorized search access; measured execution results | Blocked by unavailable services/configuration; not a Phase 1 software prerequisite |
+
+### Browser evidence and limits
+
+The browser run used Playwright 1.66.0, Chromium 160.0.8195.19, and Python 3.13.18 on the hosted Ubuntu runner. The [47-image artifact](https://github.com/ihabyehia-dev/MechIQ/actions/runs/49323453308/artifacts/16772512956) contains desktop conversation replacement, expiry, recovery, multiple-hazard records, history-loss acknowledgement, responsive catalog/chat views, and explicitly synthetic source/error/cancellation states. GitHub retains this artifact for seven days.
+
+The actual server handled idle/absolute retention, checkpoint loss, old-generation refresh, pending-vehicle guided answers, atomic vehicle-associated hazards, and retries without duplicate user bubbles. A test clock advanced retention without waiting for real hours. The browser's lost-receipt fixture first allowed the real server transition to commit, then dropped its browser receipt. Search/rejection/cancellation fixtures remained explicitly synthetic and did not establish live model behavior.
+
+Visual review confirmed opaque chat surfaces, the blurred backdrop, visible recovery controls, retained drafts, readable safety records, and the single launcher. Keyboard focus/modal checks, reduced-motion checks, Arabic direction, image decoding, no horizontal overflow, and composer geometry passed. The 390×460 urgent view prioritizes the warning and composer, leaving a compact scrollable transcript area; this is a layout tradeoff for future refinement. Resizing a viewport is not a test of a physical mobile operating-system keyboard. Screenshot inspection does not establish full WCAG conformance or compatibility with every browser.
+
+The local environment still had no Chromium executable, Ollama model, or configured live search credential. Hosted Chromium supplied the UI execution evidence. No live-model quality, repair accuracy, search applicability benchmark, or database integrity test is claimed; Phase 1 adds no database. The existing `actions/checkout@v4` also emitted a Node.js 20 deprecation warning while the runner used Node.js 24; jobs passed, and workflow maintenance remains a later release task.
 
 No test result in this document replaces qualified automotive review. The [diagnostic contract](diagnostic-contract.md) remains the boundary for future reasoning, imports, and advisory output.
