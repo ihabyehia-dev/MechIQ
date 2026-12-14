@@ -135,6 +135,28 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(json.loads(raw), CATALOG)
         self.assertEqual(self.request("GET", "/photos/not-a-photo.jpg")[0], 404)
 
+    def test_free_text_api_and_hazard_priority(self):
+        headers = {"Content-Type": "application/json", "Origin": "http://" + self.server.host}
+        status, _, raw = self.request("POST", "/api/session", "{}", headers)
+        self.assertEqual(status, 200)
+        state = json.loads(raw)
+        self.assertFalse(state["model_configured"])
+        payload = {"session": state["session"], "revision": 0, "text": "What is a turbocharger?",
+                   "component": "", "active": False}
+        status, _, raw = self.request("POST", "/api/chat", json.dumps(payload), headers)
+        self.assertEqual(status, 200)
+        result = json.loads(raw)
+        self.assertEqual(result["intent"], "education")
+        self.assertEqual(result["state"]["answers"], {})
+        payload["text"] = "My engine is overheating"
+        status, _, raw = self.request("POST", "/api/chat", json.dumps(payload), headers)
+        self.assertEqual(status, 200)
+        result = json.loads(raw)
+        self.assertTrue(result["state"]["urgent"])
+        self.assertEqual(result["intent"], "safety")
+        self.assertEqual(self.request("POST", "/api/chat", json.dumps(payload),
+                                      {**headers, "Origin": "https://evil.example"})[0], 403)
+
     def test_api_same_origin_json_and_session(self):
         headers = {"Content-Type":"application/json","Origin":"http://"+self.server.host}
         self.assertEqual(self.request("POST","/api/session","{}",{"Content-Type":"application/json"})[0],403)
