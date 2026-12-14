@@ -20,7 +20,7 @@ def run():
                     errors = []
                     page.on("pageerror", lambda error: errors.append(str(error)))
                     page.goto("http://" + server.host + "/?utm_source=chatgpt.com")
-                    expect(page.locator("h1")).to_contain_text("BEYOND THE")
+                    expect(page.locator("h1")).to_contain_text("Driven by passion.")
                     expect(page.locator("#hero-banner img")).to_be_visible()
                     page.wait_for_function("document.querySelector('#hero-banner img').complete && document.querySelector('#hero-banner img').naturalWidth > 0")
                     # Verify that all installed public photographs decode in Chromium.
@@ -70,7 +70,7 @@ def run():
                     page.locator("#primary-nav").get_by_role("link", name="Performance", exact=True).click()
                     expect(page.locator("h1")).to_contain_text("PRECISION BEFORE")
                     page.screenshot(path=str(output / "desktop-performance.png"), full_page=True)
-                    page.get_by_role("link", name="My Garage", exact=True).first.click()
+                    page.locator("#primary-nav").get_by_role("link", name="My Garage", exact=True).click()
                     expect(page.locator("#garage-form")).to_be_visible()
                     page.screenshot(path=str(output / "desktop-garage.png"), full_page=True)
 
