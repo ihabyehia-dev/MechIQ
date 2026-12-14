@@ -92,3 +92,36 @@ class InterviewCLITests(unittest.TestCase):
                 self.assertEqual(main(), 0)
         self.assertEqual(read.call_count, 2)
         self.assertNotIn("What is the vehicle make?", output.getvalue())
+
+    def test_cli_correction_changes_starting_branch(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from unittest.mock import patch
+        from mechiq.interview_cli import main
+        inputs = ["yes"] + ["absent"] * len(SafetyFlag) + [
+            "Example", "Synthetic", "2015", "unknown", "gasoline", "unknown",
+            "automatic", "140000 km", "Starting concern", "starting",
+            "slow_crank", "answers", "correct cranking normal_crank",
+            "never_started", "no",
+        ]
+        output = StringIO()
+        with patch("builtins.input", side_effect=inputs):
+            with redirect_stdout(output):
+                self.assertEqual(main(), 0)
+        self.assertIn("cranking: slow_crank", output.getvalue())
+        self.assertIn("engine starting and management systems", output.getvalue())
+        self.assertNotIn("- starting circuit", output.getvalue())
+
+    def test_hazard_stops_even_with_full_history(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from unittest.mock import patch
+        from mechiq.interview_cli import main
+        from mechiq.interview_session import InterviewSession
+        output = StringIO()
+        with patch.object(InterviewSession, "report_safety", side_effect=ValueError("capacity")):
+            with patch("builtins.input", side_effect=["yes", "hazard fire_or_smoke"]) as read:
+                with redirect_stdout(output):
+                    self.assertEqual(main(), 0)
+        self.assertEqual(read.call_count, 2)
+        self.assertNotIn("capacity", output.getvalue())

@@ -1,16 +1,18 @@
 """Run the local structured interview: python -m mechiq.interview_cli."""
-from mechiq.interview import answer_question, next_step, update_safety
-from mechiq.safety import Presence, SafetyFlag
+from mechiq.interview_session import InterviewSession
+from mechiq.safety import Presence, SafetyFlag, assess_safety
 
 
 def main() -> int:
-    answers: dict[str, str] = {}
+    session = InterviewSession()
     print("MechIQ research prototype. Do not use while driving.")
     print("Enter unknown when unsure, or quit to exit. Report only prior observations.")
     print("At any prompt, report a new urgent hazard with: hazard <flag>")
     print("Hazard flags: " + ", ".join(flag.value for flag in SafetyFlag))
+    print("Correct a previous non-safety answer with: correct <question_id> <answer>")
+    print("Use answers to display recorded question identifiers and answers.")
     while True:
-        step = next_step(answers)
+        step = session.step()
         if step.question is None:
             print("\n" + step.message)
             for area in step.possible_areas:
@@ -27,11 +29,23 @@ def main() -> int:
             return 0
         if value == "quit":
             return 0
+        if value == "answers":
+            for key, answer in session.answers.items():
+                print(f"{key}: {answer}")
+            continue
         try:
             if value.startswith("hazard "):
-                answers = update_safety(answers, SafetyFlag(value.removeprefix("hazard ").strip()), Presence.PRESENT)
+                flag = SafetyFlag(value.removeprefix("hazard ").strip())
+                # Stop independently of event-history capacity or persistence.
+                print("\n" + assess_safety({flag: Presence.PRESENT}).message)
+                return 0
+            if value.startswith("correct "):
+                fields = value.split(maxsplit=2)
+                if len(fields) != 3:
+                    raise ValueError("Use: correct <question_id> <answer>")
+                session = session.correct(fields[1], fields[2])
             else:
-                answers = answer_question(answers, question.id, value)
+                session = session.answer(question.id, value)
         except (ValueError, TypeError) as error:
             print(str(error))
 
