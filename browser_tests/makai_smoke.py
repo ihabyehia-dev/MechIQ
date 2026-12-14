@@ -30,10 +30,36 @@ SYNTHETIC_PENDING_QUESTION = "Synthetic browser delayed response"
 SYNTHETIC_LATE_REPLY = "SYNTHETIC LATE REPLY MUST NEVER ENTER THE TRANSCRIPT"
 
 
+def decoded_images(page: Page, selector: str, *, allow_hidden: bool = False) -> None:
+    """Use native decode promises, not a main-world string-evaluation poller.
+
+    Playwright's wait_for_function can evaluate its expression inside a page
+    timer, where MAKAI's strict script-src policy correctly rejects unsafe-eval.
+    Native image promises preserve the same readiness assertions under that CSP.
+    """
+    status = page.locator(selector).evaluate_all("""async (images, allowHidden) => {
+        images.forEach(image => image.loading = 'eager');
+        let timer;
+        const decoded = Promise.all(images.map(async image => {
+            if (allowHidden && image.hidden) return;
+            try { await image.decode(); } catch {}
+        }));
+        await Promise.race([
+            decoded,
+            new Promise(resolve => {timer = setTimeout(resolve, 10000);})
+        ]);
+        clearTimeout(timer);
+        return images.map(image => ({
+            src: image.currentSrc || image.src,
+            ready: image.complete && ((allowHidden && image.hidden) || image.naturalWidth > 0)
+        }));
+    }""", allow_hidden)
+    assert all(image["ready"] for image in status), status
+
+
 def screenshot(page: Page, output: Path, name: str, *, full_page: bool = False) -> None:
     if full_page:
-        page.locator("img").evaluate_all("images => images.forEach(image => image.loading = 'eager')")
-        page.wait_for_function("[...document.images].every(image => image.complete && (image.hidden || image.naturalWidth > 0))")
+        decoded_images(page, "img", allow_hidden=True)
     page.screenshot(path=str(output / (name + ".png")), full_page=full_page)
 
 
@@ -48,13 +74,13 @@ def watch_errors(page: Page, errors: list[str], label: str) -> None:
 
 
 def no_horizontal_overflow(page: Page) -> None:
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth + 1")
 
 
 def single_launcher(page: Page) -> None:
     expect(page.locator("#launcher")).to_have_count(1)
     expect(page.locator("#launcher")).to_contain_text("Ask MECH AI")
-    assert page.evaluate("[...document.querySelectorAll('button')].filter(b => b.textContent.includes('Ask MECH AI')).length") == 1
+    assert page.evaluate("() => [...document.querySelectorAll('button')].filter(b => b.textContent.includes('Ask MECH AI')).length") == 1
     expect(page.locator("a[href='/diagnostics'], .nav-ai, #expand")).to_have_count(0)
 
 
@@ -74,7 +100,7 @@ def close_chat(page: Page, *, escape: bool = False) -> None:
     expect(page.locator("#chat")).to_be_hidden()
     expect(page.locator("#chat")).to_have_attribute("data-state", "closed")
     expect(page.locator("#launcher")).to_have_attribute("aria-expanded", "false")
-    assert not page.evaluate("document.body.classList.contains('chat-open')")
+    assert not page.evaluate("() => document.body.classList.contains('chat-open')")
 
 
 def send_message(page: Page, text: str, expected: str | None = None) -> None:
@@ -89,7 +115,12 @@ def send_message(page: Page, text: str, expected: str | None = None) -> None:
 
 
 def fresh_conversation(page: Page) -> None:
-    page.get_by_role("button", name="Start a new conversation", exact=True).click()
+    new_chat = page.get_by_role("button", name="Start a new conversation", exact=True)
+    expect(new_chat).to_be_enabled()
+    with page.expect_response(lambda response: response.url.endswith("/api/session") and
+                              response.request.method == "POST") as created:
+        new_chat.click()
+    assert created.value.ok, "Starting a new conversation must succeed on the server."
     expect(page.locator("#chat-welcome")).to_have_text(WELCOME)
     expect(page.locator("#history .bubble")).to_have_count(0)
     expect(page.locator("#message")).to_have_value("")
@@ -154,25 +185,21 @@ def verify_photographs(page: Page) -> None:
     assert len(photo_status) == len(CATALOG["photos"])
     assert all(ok for _, ok in photo_status), photo_status
     expect(page.locator("#hero-banner img")).to_be_visible()
-    page.wait_for_function("""() => {
-        const image = document.querySelector('#hero-banner img');
-        return image.complete && image.naturalWidth > 0;
-    }""")
+    decoded_images(page, "#hero-banner img")
 
 
 def catalog_checks(page: Page, base: str, output: Path) -> None:
     page.goto(base + "/?utm_source=chatgpt.com")
     expect(page.locator("h1")).to_contain_text("BUILT FOR THE DRIVE.")
     single_launcher(page)
-    assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(0, 0, 0)"
+    assert page.evaluate("() => getComputedStyle(document.body).backgroundColor") == "rgb(0, 0, 0)"
     verify_photographs(page)
     screenshot(page, output, "desktop-home", full_page=True)
 
     page.locator("#primary-nav").get_by_role("link", name="Shop Parts", exact=True).click()
     expect(page).to_have_url(base + "/parts")
     expect(page.locator(".part")).to_have_count(len(CATALOG["products"]))
-    page.locator("#catalog img").evaluate_all("images => images.forEach(i => i.loading = 'eager')")
-    page.wait_for_function("Array.from(document.querySelectorAll('#catalog img')).every(i => i.complete && i.naturalWidth > 0)")
+    decoded_images(page, "#catalog img")
     screenshot(page, output, "desktop-parts", full_page=True)
     page.locator("#search").fill("turbo")
     expect(page.locator(".part")).to_have_count(1)
@@ -223,8 +250,8 @@ def catalog_checks(page: Page, base: str, output: Path) -> None:
 
 
 def modal_checks(page: Page, base: str, output: Path) -> None:
-    page.evaluate("window.scrollTo({top: 350, behavior: 'instant'})")
-    original_scroll = page.evaluate("scrollY")
+    page.evaluate("() => window.scrollTo({top: 350, behavior: 'instant'})")
+    original_scroll = page.evaluate("() => scrollY")
     original_url = page.url
     open_chat(page)
     expect(page).to_have_url(original_url)
@@ -240,10 +267,10 @@ def modal_checks(page: Page, base: str, output: Path) -> None:
     }"""), "A background control must remain inert."
     for _ in range(12):
         page.keyboard.press("Tab")
-        assert page.evaluate("document.querySelector('#chat').contains(document.activeElement)")
+        assert page.evaluate("() => document.querySelector('#chat').contains(document.activeElement)")
     page.locator("#message").focus()
     page.keyboard.press("Shift+Tab")
-    assert page.evaluate("document.querySelector('#chat').contains(document.activeElement)")
+    assert page.evaluate("() => document.querySelector('#chat').contains(document.activeElement)")
     screenshot(page, output, "desktop-chat")
     page.locator("#safety-toggle").click()
     expect(page.locator("#hazard-form")).to_be_visible()
@@ -253,7 +280,7 @@ def modal_checks(page: Page, base: str, output: Path) -> None:
     page.locator("#message").fill("Unsent automotive question")
     close_chat(page, escape=True)
     expect(page.locator("#launcher")).to_be_focused()
-    assert abs(page.evaluate("scrollY") - original_scroll) <= 1
+    assert abs(page.evaluate("() => scrollY") - original_scroll) <= 1
     open_chat(page)
     expect(page.locator("#message")).to_have_value("Unsent automotive question")
     # Inspect the immediate event result to prove exit is not an instant close.
@@ -277,7 +304,7 @@ def modal_checks(page: Page, base: str, output: Path) -> None:
         await new Promise(resolve => setTimeout(resolve, 470));
     }""")
     assert page.locator("#chat").evaluate("e => e.open && e.matches(':modal')")
-    assert page.evaluate("document.body.classList.contains('chat-open')")
+    assert page.evaluate("() => document.body.classList.contains('chat-open')")
     expect(page.locator("#message")).to_have_value("Unsent automotive question")
     page.mouse.click(3, 3)
     expect(page.locator("#chat")).to_be_hidden()
@@ -472,6 +499,7 @@ def install_synthetic_pending_fetch(page: Page) -> None:
         const originalFetch = window.fetch.bind(window);
         const fixture = {originalFetch, release: null, ready: false, aborted: false, delivered: false};
         window.__makaiSyntheticPending = fixture;
+        delete document.documentElement.dataset.makaiSyntheticReady;
         window.fetch = (url, options = {}) => {
             const payload = typeof options.body === 'string' ? JSON.parse(options.body) : null;
             if (String(url) !== '/api/chat' || payload?.text !== question) {
@@ -498,6 +526,7 @@ def install_synthetic_pending_fetch(page: Page) -> None:
                             source: null, sources: [], citations: [], notices: []
                         }), {status: 200, headers: {'Content-Type': 'application/json'}}));
                     };
+                    document.documentElement.dataset.makaiSyntheticReady = 'true';
                 });
             });
         };
@@ -511,6 +540,7 @@ def release_synthetic_pending_fetch(page: Page) -> None:
         // Allow JSON parsing, request continuation, and finalizers to settle.
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         window.fetch = fixture.originalFetch;
+        delete document.documentElement.dataset.makaiSyntheticReady;
     }""")
 
 
@@ -519,7 +549,7 @@ def synthetic_cancellation_checks(page: Page, output: Path) -> None:
     install_synthetic_pending_fetch(page)
     page.locator("#message").fill(SYNTHETIC_PENDING_QUESTION)
     page.locator("#send-message").click()
-    page.wait_for_function("window.__makaiSyntheticPending.ready")
+    expect(page.locator("html")).to_have_attribute("data-makai-synthetic-ready", "true")
     expect(page.locator("#stop-response")).to_be_visible()
     expect(page.locator("#message")).to_be_editable()
     screenshot(page, output, "desktop-chat-synthetic-pending")
@@ -527,7 +557,7 @@ def synthetic_cancellation_checks(page: Page, output: Path) -> None:
     expect(page.locator("#stop-response")).to_be_hidden()
     expect(page.locator("#message")).to_have_value(SYNTHETIC_PENDING_QUESTION)
     expect(page.locator("#send-message")).to_be_enabled()
-    assert page.evaluate("window.__makaiSyntheticPending.aborted")
+    assert page.evaluate("() => window.__makaiSyntheticPending.aborted")
     release_synthetic_pending_fetch(page)
     expect(page.locator("#history")).not_to_contain_text(SYNTHETIC_LATE_REPLY)
     expect(page.locator("#history .pending")).to_have_count(0)
@@ -536,10 +566,10 @@ def synthetic_cancellation_checks(page: Page, output: Path) -> None:
     install_synthetic_pending_fetch(page)
     page.locator("#message").fill(SYNTHETIC_PENDING_QUESTION)
     page.locator("#send-message").click()
-    page.wait_for_function("window.__makaiSyntheticPending.ready")
+    expect(page.locator("html")).to_have_attribute("data-makai-synthetic-ready", "true")
     expect(page.locator("#stop-response")).to_be_visible()
     fresh_conversation(page)
-    assert page.evaluate("window.__makaiSyntheticPending.aborted")
+    assert page.evaluate("() => window.__makaiSyntheticPending.aborted")
     release_synthetic_pending_fetch(page)
     expect(page.locator("#chat-welcome")).to_have_text(WELCOME)
     expect(page.locator("#history")).not_to_contain_text(SYNTHETIC_LATE_REPLY)

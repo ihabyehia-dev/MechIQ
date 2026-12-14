@@ -44,7 +44,7 @@ function card(p){
   const c=categoryMap.get(p.category),node=el("article",undefined,"part");
   const title=el("h3");title.append(link(p.name,"/parts/"+p.id,"part-link"));
   const favorite=productButton(p);favorite.dataset.compact="true";favorite.classList.add("favorite-icon");const visual=add(el("div",undefined,"product-visual"),photo(p.photo),favorite);
-  return add(node,visual,el("span",c.name,"tag"),title,el("p","Fitment not verified","fine"),add(el("div",undefined,"product-actions"),link("Explore component →","/parts/"+p.id,"product-detail-link"),productButton(p,true)));
+  return add(node,visual,el("span",c.name,"tag"),title,el("p","Fitment not verified","fine"),add(el("div",undefined,"product-actions"),link("Explore component\u00a0→","/parts/"+p.id,"product-detail-link"),productButton(p,true)));
 }
 function componentGrid(items){const grid=el("div",undefined,"catalog-grid");grid.append(...items.map(card));return grid;}
 function empty(message){return add(el("div",undefined,"empty"),el("p",message),link("Browse all components","/parts","primary"));}
