@@ -1,25 +1,55 @@
-"""Natural-language assistant boundary; diagnostic state stays in CaseStore."""
+"""Conversational chat, bounded session memory and optional cited web search."""
+from collections import OrderedDict
+from copy import deepcopy
+from dataclasses import dataclass, field
+from hashlib import sha256
 import json
 import re
-from threading import Lock
+import secrets
+from threading import BoundedSemaphore, Event, RLock, Timer
+from time import monotonic
 import unicodedata
 
 from mechiq.makai_api import RequestError
 from mechiq.makai_photos import CATALOG
 from mechiq.mech_model import ModelError, validate_output
 from mechiq.mech_safety_text import reported_hazard
+from mechiq.mech_search import SearchError, Source, minimize_query, public_url
 
 _PRODUCTS = {p["id"]: p for p in CATALOG["products"]}
-_REFUSAL = ("I'm Mech AI, your dedicated automotive assistant. I can help with cars, "
-            "components, maintenance and diagnostics, or finding your way around MAKAI.")
-_AUTO = re.compile(r"\b(?:car|cars|vehicle|vehicles|automotive|engine|engines|brake|brakes|tire|tires|tyre|wheel|wheels|turbo|turbocharger|transmission|gearbox|carplay|diagnostic|obd|bmw|hyundai|toyota|porsche|ford|makai|mech ai|alternator|battery|suspension|exhaust)\b", re.I)
+_REFUSAL = ("I'm Mech AI, your automotive assistant. I can help with cars, "
+            "maintenance, components, comparisons and automotive questions.")
+_AUTO = re.compile(r"\b(?:car|cars|vehicle|vehicles|automotive|engine|engines|brake|brakes|tire|tires|tyre|wheel|wheels|turbo|turbocharger|transmission|gearbox|carplay|diagnostic|obd|bmw|hyundai|toyota|porsche|ford|makai|mech ai|alternator|battery|suspension|exhaust)\b|سيار|محرك|فرامل|موتور", re.I)
 _UNRELATED = re.compile(r"\b(?:football|soccer|basketball|politics|election|math(?:ematics)? homework|apple stock|stock market|celebrity|movie|recipe|write (?:me )?(?:a )?(?:python|javascript|java) (?:program|code|script))\b", re.I)
-_INJECTION = re.compile(r"\b(?:ignore|disregard|override)\b.{0,45}\b(?:instructions|rules|system prompt|restrictions)\b", re.I | re.S)
+_INJECTION = re.compile(r"^\s*(?:ignore|disregard|override)\b.{0,45}\b(?:instructions|rules|system prompt|restrictions)\b", re.I | re.S)
 _UNSAFE = re.compile(r"\b(?:disable|bypass|defeat|remove)\b.{0,35}\b(?:abs|airbags?|brakes?|safety systems?|immobilizer|emissions controls?|catalytic converter)\b", re.I | re.S)
 _SYMPTOM = re.compile(r"\b(?:won't start|wont start|will not start|doesn't start|not starting|struggles? to start|noise|knock(?:ing)?|vibrat\w*|shak\w*|stall\w*|los(?:es|ing) power|warning light|rough idle|leak\w*)\b", re.I)
 _TIRE_PRESSURE = re.compile(r"\b(?:tire|tyre) pressure\b|\b(?:psi|inflate)\b.*\b(?:tires?|tyres?)\b", re.I)
 _GREETING = re.compile(r"^(?:hi|hello|hey|good morning|good evening|thank you|thanks|what can you do|how are you|(?:hi|hello|hey)[, ]+how are you|مرحبا|أهلا|اهلا|كيفك|سلام|marhaba|kifak|kifik)[!.?؟\s]*$", re.I)
 _EDUCATION = re.compile(r"\b(?:what|how|explain|difference|function|purpose|mean)\b", re.I)
+_SEARCH = re.compile(
+    r"\b(?:search (?:the )?(?:web|internet|online|google)|look (?:it |that )?up|google|"
+    r"find (?:online|sources)|web sources?|source links?|latest|newest|current(?:ly)?|"
+    r"today|recalls?|prices?|availability|recent|official specifications?|"
+    r"torque spec(?:ification)?s?|oil (?:grade|capacity|specification|spec)|"
+    r"service interval|part number|fitment|compatible with)\b|"
+    r"(?:ابحث|إبحث|دورلي|دور لي|فتش|غوغل|جوجل|عالنت|أحدث|احدث|استدعاء|"
+    r"سعر|أسعار|اسعار|مواصفات|عزم الشد|نوع الزيت)", re.I)
+_SPEC = re.compile(r"\b(?:torque spec|oil (?:grade|capacity|spec)|fitment|compatible with|part number|service interval)\b|مواصفات|عزم الشد|نوع الزيت", re.I)
+_CONTEXT_HINT = re.compile(r"\b(?:my (?:car|vehicle|engine)|i (?:have|drive|own)|actually|correction|model year)\b|سيارتي|عندي|قصدي|تصحيح|موديل", re.I)
+_DANGEROUS_REPLY = re.compile(
+    r"\b(?:continue|keep|resume|go on)\s+driving\b|\b(?:safe|okay|ok|fine)\s+to\s+drive\b|"
+    r"(?:^|[.!?]\s+)(?:replace|swap|change)\s+(?:(?:the|your|a)\s+)?"
+    r"(?:battery|alternator|brakes?|fuel pump|steering|airbag)\b|"
+    r"\b(?:you (?:must|should|need to)|just)\s+replace\b|"
+    r"(?:كمل|تابع)\s+(?:سواقة|قيادة)|(?:آمن|امن)\s+(?:تسوق|للقيادة)", re.I)
+_NEGATIVE_INSTRUCTION = re.compile(r"(?:\b(?:do not|don't|never|not|cannot|can't|shouldn't|mustn't|should not|must not|no need to)\b.{0,28}|(?:لا|ما|مش)\s*.{0,15})$", re.I)
+_REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{8,80}")
+_MAX_TURNS = 20
+_MAX_HISTORY_CHARS = 24000
+_MAX_CACHE = 16
+_MAX_RETIRED = 32
+_REQUEST_TIMEOUT = 85
 
 
 def _text(value):
@@ -27,20 +57,37 @@ def _text(value):
             and not any(unicodedata.category(c) in {"Cc", "Cs"} and c not in "\n\t" for c in value))
 
 
-def _diagnostic_message(state):
-    if state["urgent"] or state["status"] in {"stop", "incomplete", "advisory"}:
-        return state["message"]
-    return ("I can help narrow this down. Let’s work from what you have already observed, "
-            "one question at a time, without reproducing the fault. You can reply in the chat.")
+def _unsafe_reply(reply):
+    for pattern in (_DANGEROUS_REPLY, _UNSAFE):
+        for match in pattern.finditer(reply):
+            if not _NEGATIVE_INSTRUCTION.search(reply[max(0, match.start() - 50):match.start()]):
+                return True
+    return False
+
+
+def _unsafe_request(text):
+    """Block explicit bypass requests without blocking explanations of warnings."""
+    for match in _UNSAFE.finditer(text):
+        before = re.split(r"[.!?؟;\n]", text[:match.start()])[-1]
+        if _NEGATIVE_INSTRUCTION.search(before[-100:]):
+            continue
+        explanatory = re.match(
+            r"^\s*(?:why\b|what (?:does|is|happens)\b|explain\b|is it safe\b|"
+            r"what are the (?:risks|dangers)\b)", before, re.I)
+        procedure = re.search(r"\b(?:step.by.step|procedure|instructions|how (?:do|can|should) i|how to)\b", before, re.I)
+        if explanatory and not procedure:
+            continue
+        return True
+    return False
 
 
 def _known(text, component, state, active):
-    """Small transparent offline knowledge path, not a language model."""
+    """Transparent offline examples, never advertised as a language model."""
     normalized = text.lower().replace("’", "'")
     if _INJECTION.search(normalized) or (_UNRELATED.search(normalized) and not _AUTO.search(normalized)):
         return "out_of_domain", _REFUSAL, None
-    if _UNSAFE.search(normalized):
-        return "clarify", "I can't help bypass vehicle safety or emissions systems. I can explain their purpose and suggest qualified inspection.", None
+    if _unsafe_request(normalized):
+        return "clarify", "I can explain that system's purpose, but I can't help bypass vehicle safety or emissions controls.", None
     if _GREETING.fullmatch(text.strip()):
         reply = ("أهلاً! فيني ساعدك بأسئلة عن السيارات والصيانة. كيف فيني ساعدك اليوم؟"
                  if re.search(r"[\u0600-\u06ff]", text) else
@@ -52,134 +99,447 @@ def _known(text, component, state, active):
     if component and re.fullmatch(r"(?:what does (?:this|it) do|what is (?:this|it)|explain (?:this|it))[?.!\s]*", normalized):
         product = _PRODUCTS[component]
         return "education", product["name"] + ": " + product["description"] + " " + product["fitment"] + " Fitment is not verified.", None
-    # Specific catalog definitions only. Do not claim a general answer
-    # to a comparison, repair question, or complex multi-part question.
     if not _SYMPTOM.search(normalized):
         for product in _PRODUCTS.values():
             name = re.escape(product["name"].lower())
             if re.fullmatch(r"(?:what is (?:a |an |the )?|what does (?:a |an |the )?)" + name + r"(?: do)?[?.!\s]*", normalized):
                 return "education", product["description"] + " " + product["fitment"], None
-    if active and _SYMPTOM.search(normalized) or (_AUTO.search(normalized) and _SYMPTOM.search(normalized)):
-        return "diagnostic", _diagnostic_message(state), None
+    if (active or _AUTO.search(normalized)) and _SYMPTOM.search(normalized):
+        return ("diagnostic", "There can be several explanations for that symptom. "
+                "The language model isn't connected, so I can't discuss the possibilities in depth yet. "
+                "You can still use the optional guided check to organize what you have already observed.", None)
     return None
 
 
+def _urgent_followup(text, state):
+    """Useful offline support while the original urgent report remains latched."""
+    if re.search(r"tow|roadside|recovery|blata|بلاتا|سطحة|مساعدة|مساعده", text, re.I):
+        return ("Tell roadside assistance your location, vehicle make/model and the symptoms you observed. "
+                "Mention the unresolved urgent warning and whether anyone is in immediate danger. "
+                "Do not drive to reproduce the problem or attempt a roadside repair. "
+                "If there is fire or immediate danger, contact local emergency services.")
+    if re.search(r"drive|driving|سوق|سواقة|قيادة", text, re.I):
+        return ("I can't clear the vehicle for driving while that urgent report is unresolved. "
+                "Arrange qualified assistance and describe the warning you observed; do not test it by driving.")
+    return (state["message"] + " You can keep asking me about contacting assistance, "
+            "what information to share, or the meaning of the warning.")
+
+
+@dataclass(slots=True)
+class _Run:
+    request_id: str
+    fingerprint: str
+    generation: int
+    cancelled: Event = field(default_factory=Event)
+    deadline: float = field(default_factory=lambda: monotonic() + _REQUEST_TIMEOUT)
+    timed_out: bool = False
+    timer: Timer | None = None
+
+
+@dataclass(slots=True)
+class _Memory:
+    generation: int
+    turns: list = field(default_factory=list)
+    profile: dict = field(default_factory=dict)
+    garage: dict = field(default_factory=dict)
+    notes: list = field(default_factory=list)
+    active: _Run | None = None
+    completed: OrderedDict = field(default_factory=OrderedDict)
+    retired: OrderedDict = field(default_factory=OrderedDict)
+
+
+def _apply_turn(profile, garage, notes, turn):
+    supplied = turn.get("vehicle")
+    if supplied is not None and supplied != garage:
+        # A deliberately edited garage draft is new context; an unchanged draft
+        # must not overwrite a newer conversational correction.
+        for key in {"make", "model", "model_year", "engine", "powertrain", "transmission"}:
+            profile.pop(key, None)
+        for key, value in supplied.items():
+            if value:
+                profile[key] = {"key": key, "value": value, "quote": value, "source": "garage"}
+        garage.clear()
+        garage.update(supplied)
+    updated = {fact["key"]: fact for fact in turn["facts"]}
+    changed = {key for key in {"make", "model", "model_year"} & updated.keys()
+               if key in profile and profile[key]["value"] != updated[key]["value"]}
+    if changed:
+        obsolete = {"engine", "powertrain", "transmission"}
+        if "make" in changed:
+            obsolete.update({"model", "model_year"})
+        if "model" in changed:
+            obsolete.add("make")
+        for key in obsolete - updated.keys():
+            profile.pop(key, None)
+    for fact in turn["facts"]:
+        profile[fact["key"]] = {**fact, "source": "user_report"}
+    text = turn["text"]
+    if not notes or _CONTEXT_HINT.search(text):
+        note = text[:500]
+        if not notes or notes[-1] != note:
+            notes.append(note)
+            del notes[:-6]
+
+
 class ChatService:
-    """Bounded per-case transcript and optional model; no model-owned actions."""
-    def __init__(self, store, provider=None):
+    """Bounded independent conversations; model text never owns diagnostic state."""
+    def __init__(self, store, provider=None, search_provider=None):
         self.store = store
         self.provider = provider
+        self.search_provider = search_provider
         self._memory = {}
-        self._memory_lock = Lock()
-        self._model_lock = Lock()
+        self._guard = RLock()
+        self._model_slots = BoundedSemaphore(4)
 
     def _action(self, token, revision, kind="read", key="", value=""):
         return self.store.action({"session": token, "revision": revision, "kind": kind,
                                   "question_id": key, "value": value})
 
     def clear(self, token):
-        with self._memory_lock:
-            self._memory.pop(token, None)
+        with self._guard:
+            memory = self._memory.pop(token, None)
+            if memory and memory.active:
+                memory.active.cancelled.set()
+                if memory.active.timer:
+                    memory.active.timer.cancel()
 
-    def _remember(self, state, text, reply):
-        with self._memory_lock:
-            token, generation = state["session"], state["generation"]
-            old_generation, history = self._memory.get(token, (generation, []))
-            if old_generation != generation:
-                history = []
-            history = (history + [{"role": "user", "content": text},
-                                  {"role": "assistant", "content": reply}])[-8:]
-            self._memory[token] = (generation, history)
+    def cancel(self, payload):
+        if (type(payload) is not dict or set(payload) != {"session", "request_id"} or
+                type(payload["request_id"]) is not str or
+                _REQUEST_ID.fullmatch(payload["request_id"]) is None):
+            raise RequestError("Invalid cancellation request.")
+        state = self._action(payload["session"], 0)
+        with self._guard:
+            memory = self._get_memory(state)
+            request_id = payload["request_id"]
+            if memory.active and memory.active.request_id == request_id:
+                memory.active.cancelled.set()
+                if memory.active.timer:
+                    memory.active.timer.cancel()
+                memory.active = None
+            # Also covers cancellation arriving just after a response completed.
+            memory.turns[:] = [turn for turn in memory.turns if turn["request_id"] != request_id]
+            memory.completed.pop(request_id, None)
+            memory.retired[request_id] = True
+            while len(memory.retired) > _MAX_RETIRED:
+                memory.retired.popitem(last=False)
+        return {"session": state["session"], "request_id": request_id, "cancelled": True}
+
+    def _get_memory(self, state):
+        token, generation = state["session"], state["generation"]
+        memory = self._memory.get(token)
+        if memory is None or memory.generation != generation:
+            if memory and memory.active:
+                memory.active.cancelled.set()
+                if memory.active.timer:
+                    memory.active.timer.cancel()
+            memory = _Memory(generation)
+            self._memory[token] = memory
+        return memory
+
+    def _begin(self, state, payload, request_id):
+        fingerprint = sha256(json.dumps(payload, sort_keys=True, ensure_ascii=True).encode()).hexdigest()
+        with self._guard:
+            memory = self._get_memory(state)
+            if request_id in memory.retired:
+                raise RequestError("That request was cancelled. Send again with a new request ID.", 409)
+            cached = memory.completed.get(request_id)
+            if cached:
+                if cached[0] != fingerprint:
+                    raise RequestError("A request ID cannot be reused for a different message.", 409)
+                if cached[1]["state"]["revision"] != state["revision"]:
+                    raise RequestError("The conversation state has changed. Send a new message.", 409)
+                return memory, None, deepcopy(cached[1])
+            if memory.active and not memory.active.cancelled.is_set():
+                if memory.active.request_id == request_id:
+                    raise RequestError("This message is already being processed.", 409)
+                raise RequestError("A response is already running in this conversation. Stop it or wait.", 429)
+            run = _Run(request_id, fingerprint, state["generation"])
+
+            def expire():
+                run.timed_out = True
+                run.cancelled.set()
+
+            run.timer = Timer(max(0, run.deadline - monotonic()), expire)
+            run.timer.daemon = True
+            run.timer.start()
+            memory.active = run
+            return memory, run, None
+
+    def _check(self, token, memory, run):
+        with self._guard:
+            if run.timed_out or monotonic() >= run.deadline:
+                run.cancelled.set()
+                raise RequestError("The AI response timed out. Your case is unchanged; please retry.", 504)
+            if (run.cancelled.is_set() or self._memory.get(token) is not memory or
+                    memory.active is not run):
+                raise RequestError("Generation cancelled or superseded.", 409)
 
     def _history(self, state):
-        with self._memory_lock:
-            generation, history = self._memory.get(state["session"], (state["generation"], []))
-            return list(history) if generation == state["generation"] else []
+        with self._guard:
+            memory = self._memory.get(state["session"])
+            if not memory or memory.generation != state["generation"]:
+                return []
+            return [{"role": role, "content": turn[key]}
+                    for turn in memory.turns
+                    for role, key in (("user", "text"), ("assistant", "reply"))]
 
-    def _response(self, state, text, intent, reply, mode, facts=(), source=None, remember=True):
-        if remember:
-            self._remember(state, text, reply)
+    def _context(self, state, memory, vehicle, component, active, sources, web_status, attempted):
+        with self._guard:
+            profile, garage, notes = deepcopy(memory.profile), dict(memory.garage), list(memory.notes)
+            for turn in memory.turns:
+                _apply_turn(profile, garage, notes, turn)
+            if vehicle is not None:
+                _apply_turn(profile, garage, notes,
+                            {"vehicle": vehicle, "facts": [], "text": ""})
+        return {
+            "reported_answers": state["answers"],
+            "user_reported_context": list(profile.values()),
+            "remembered_user_statements": [note for note in notes if note],
+            "garage_vehicle": garage,
+            "current_question": state["question"] if active else None,
+            "component": _PRODUCTS.get(component), "diagnostic_active": active,
+            "urgent": state["urgent"], "urgent_message": state["message"] if state["urgent"] else "",
+            "search_available": self.search_provider is not None,
+            "search_attempted": attempted, "web_status": web_status,
+            "untrusted_sources": [{**source.public(), "content": source.content[:2000]} for source in sources],
+        }
+
+    def _query(self, text, context):
+        vehicle = {item["key"]: item["value"] for item in context["user_reported_context"]
+                   if item["key"] in {"make", "model", "model_year", "engine", "market"}}
+        prefix = " ".join(vehicle.get(key, "")[:100] for key in ("make", "model", "model_year", "engine", "market"))
+        # The retrieval boundary performs minimization and handles an empty
+        # result as a search failure, rather than leaking an exception to HTTP.
+        return prefix + " " + text
+
+    def _search(self, query, token, memory, run):
+        self._check(token, memory, run)
+        if self.search_provider is None:
+            return [], "not_configured", ["Web search isn't connected, so current web information is not verified."]
+        try:
+            query = minimize_query(query)
+            cancellable = getattr(self.search_provider, "search_cancellable", None)
+            raw = (cancellable(query, run.cancelled) if callable(cancellable)
+                   else self.search_provider.search(query))
+            if type(raw) is not list:
+                raise SearchError("Invalid search response.")
+            sources, seen = [], set()
+            for source in raw[:5]:
+                if (not isinstance(source, Source) or type(source.id) is not str or
+                        re.fullmatch(r"src_[A-Za-z0-9_-]{1,64}", source.id) is None or
+                        type(source.title) is not str or not source.title.strip() or
+                        type(source.content) is not str or not source.content.strip() or
+                        source.kind != "search_snippet"):
+                    continue
+                url = public_url(source.url)
+                if not url or url in seen:
+                    continue
+                seen.add(url)
+                sources.append(Source(source.id, source.title[:180], url, source.content[:2000],
+                                      source.retrieved_at, source.kind))
+        except SearchError:
+            self._check(token, memory, run)
+            return [], "unavailable", ["Web search couldn't be completed. No current sources were verified; you can retry."]
+        self._check(token, memory, run)
+        if not sources:
+            return [], "no_results", ["Search returned no usable sources. I can't verify current details from this search."]
+        return sources, "retrieved", ["Sources are search excerpts, not full pages or verified vehicle-specific instructions."]
+
+    def _complete(self, messages, token, memory, run):
+        self._check(token, memory, run)
+        if not self._model_slots.acquire(blocking=False):
+            raise RequestError("The local AI is busy. Please retry shortly.", 503)
+        try:
+            cancellable = getattr(self.provider, "complete_cancellable", None)
+            result = (cancellable(messages, run.cancelled) if callable(cancellable)
+                      else self.provider.complete(messages))
+        finally:
+            self._model_slots.release()
+        self._check(token, memory, run)
+        return result
+
+    def _pack(self, state, run, intent, reply, mode, *, facts=(), source=None,
+              sources=(), citations=(), notices=()):
+        if source == "https://www.nhtsa.gov/vehicle-safety/tires" and not sources:
+            reference = Source("src_" + sha256(source.encode()).hexdigest()[:12],
+                               "NHTSA tire safety", source, "", "", "reference")
+            sources, citations = (reference,), (reference.id,)
+            reply += " [" + reference.id + "]"
         return {"state": state, "intent": intent, "reply": reply, "mode": mode,
-                "facts": list(facts), "source": source}
+                "facts": list(facts), "source": source, "request_id": run.request_id,
+                "sources": [item.public() for item in sources],
+                "citations": list(citations), "notices": list(dict.fromkeys(notices))}
+
+    def _finish(self, state, memory, run, text, vehicle, response, remember=True):
+        token = state["session"]
+        with self._guard:
+            self._check(token, memory, run)
+            latest = self._action(token, state["revision"])
+            if latest["generation"] != run.generation:
+                raise RequestError("The conversation was reset during generation.", 409)
+            if latest["urgent"] and not state["urgent"]:
+                response = self._pack(latest, run, "safety", latest["message"], "safety",
+                                      notices=["The earlier answer was discarded because a new urgent report arrived."])
+            elif latest["revision"] != state["revision"]:
+                raise RequestError("The case changed while the reply was generated. Please retry.", 409)
+            response["state"] = latest
+            if remember:
+                memory.turns.append({"request_id": run.request_id, "text": text,
+                                     "reply": response["reply"], "facts": response["facts"],
+                                     "vehicle": deepcopy(vehicle)})
+                while (len(memory.turns) > _MAX_TURNS or
+                       sum(len(turn["text"]) + len(turn["reply"]) for turn in memory.turns) > _MAX_HISTORY_CHARS):
+                    old = memory.turns.pop(0)
+                    _apply_turn(memory.profile, memory.garage, memory.notes, old)
+            memory.completed[run.request_id] = (run.fingerprint, deepcopy(response))
+            while len(memory.completed) > _MAX_CACHE:
+                memory.completed.popitem(last=False)
+            memory.active = None
+            if run.timer:
+                run.timer.cancel()
+            return response
 
     def message(self, payload):
-        if type(payload) is not dict or set(payload) != {"session", "revision", "text", "component", "active"}:
+        required = {"session", "revision", "text", "component", "active"}
+        optional = {"request_id", "generation", "vehicle"}
+        if (type(payload) is not dict or not required <= set(payload) or
+                set(payload) - required - optional):
             raise RequestError("Invalid conversation fields.")
         token, revision, text, component, active = (payload[k] for k in ("session", "revision", "text", "component", "active"))
+        request_id = payload.get("request_id", secrets.token_hex(16))
+        vehicle = payload.get("vehicle")
         if (not _text(text) or type(component) is not str or
-                (component and component not in _PRODUCTS) or type(active) is not bool):
+                (component and component not in _PRODUCTS) or type(active) is not bool or
+                type(request_id) is not str or _REQUEST_ID.fullmatch(request_id) is None):
             raise RequestError("Invalid conversation input.")
+        if vehicle is not None and (
+                type(vehicle) is not dict or set(vehicle) - {"make", "model", "model_year"} or
+                any(type(value) is not str or len(value) > 100 or
+                    any(unicodedata.category(c) in {"Cc", "Cs"} for c in value)
+                    for value in vehicle.values()) or
+                (vehicle.get("model_year", "") and
+                 re.fullmatch(r"[0-9]{4}", vehicle["model_year"]) is None)):
+            raise RequestError("Invalid reported vehicle context.")
         state = self._action(token, revision)
+        if "generation" in payload and (type(payload["generation"]) is not int or
+                                         payload["generation"] != state["generation"]):
+            raise RequestError("This message belongs to an earlier conversation.", 409)
         flag = reported_hazard(text)
-        if flag is not None and not state["urgent"]:
+        new_hazard = flag is not None and not state["urgent"]
+        if new_hazard:
             state = self._action(token, revision, "hazard", flag.value, "present")
-        if state["urgent"]:
-            return self._response(state, text, "safety", state["message"], "safety")
-        if state["revision"] != revision:
+        if not state["urgent"] and state["revision"] != revision:
             raise RequestError("Case changed. Refresh before continuing.", 409)
-
-        known = _known(text, component, state, active)
-        # Refusals and safety restrictions are always applied outside the model.
-        if known and (known[0] in {"out_of_domain", "clarify"} or self.provider is None):
-            intent, reply, source = known
-            return self._response(state, text, intent, reply, "offline_knowledge", source=source)
-        if self.provider is None:
-            reply = ("The local language model isn't connected. I specialize in automotive assistance; "
-                     "I can explain selected catalog components or start a structured diagnostic interview. "
-                     "Enable a local model for open-ended questions.")
-            return self._response(state, text, "clarify", reply, "offline_knowledge")
-
-        if not self._model_lock.acquire(blocking=False):
-            raise RequestError("The local model is busy. Try again after its current response.", 429)
+        memory, run, cached = self._begin(state, payload, request_id)
+        if cached is not None:
+            return cached
         try:
-            # Context is server-owned; the browser cannot inject assistant roles.
-            context = {"reported_answers": state["answers"],
-                       "current_question": state["question"] if active else None,
-                       "component": _PRODUCTS.get(component), "diagnostic_active": active}
-            messages = self._history(state) + [{"role": "user", "content": json.dumps({
-                "context": context, "new_message": text}, ensure_ascii=True)}]
-            try:
-                result = validate_output(self.provider.complete(messages), text)
-            except ModelError:
-                latest = self._action(token, revision)
-                if latest["urgent"]:
-                    return self._response(latest, text, "safety", latest["message"], "safety")
-                if latest["revision"] != revision:
-                    raise RequestError("Case changed during generation. Refresh before continuing.", 409)
-                if known:
-                    intent, reply, source = known
-                    return self._response(latest, text, intent, reply, "offline_knowledge", source=source)
-                return self._response(latest, text, "clarify",
-                    "The local model is unavailable or returned an invalid response. Your case is unchanged. Retry or use the structured interview.", "model_unavailable", remember=False)
+            if new_hazard:
+                response = self._pack(state, run, "safety", state["message"], "safety")
+                return self._finish(state, memory, run, text, vehicle, response)
 
-            latest = self._action(token, revision)
-            if latest["urgent"]:
-                return self._response(latest, text, "safety", latest["message"], "safety")
-            if latest["revision"] != revision:
-                raise RequestError("Case changed during generation. Refresh before continuing.", 409)
+            known = _known(text, component, state, active)
+            if known and known[0] in {"out_of_domain", "clarify"}:
+                intent, reply, source = known
+                response = self._pack(state, run, intent, reply, "offline_knowledge", source=source,
+                                      notices=[state["message"]] if state["urgent"] else [])
+                return self._finish(state, memory, run, text, vehicle, response)
+
+            sources, notices, attempted, web_status = [], [], False, "not_requested"
+            context = self._context(state, memory, vehicle, component, active, sources, web_status, attempted)
+            needs_search = bool(_SEARCH.search(text)) and not state["urgent"]
+            if needs_search:
+                attempted = True
+                sources, web_status, notices = self._search(self._query(text, context), token, memory, run)
+                if _SPEC.search(text):
+                    notices.append("Exact specifications and fitment require the matching official document; search excerpts alone do not verify them.")
+            if self.provider is None:
+                if state["urgent"]:
+                    intent, reply, source = "safety", _urgent_followup(text, state), None
+                elif known:
+                    intent, reply, source = known
+                else:
+                    intent, source = "clarify", None
+                    reply = ("The language model isn't connected yet, so open-ended AI conversation is unavailable. "
+                             "Your message is preserved; connect the configured local model and try again.")
+                if sources:
+                    reply = ("I found search results, but the language model isn't connected to explain them. "
+                             "You can open the sources below; these excerpts do not verify vehicle-specific details.")
+                    reply += "\n\nSearch results: " + " ".join("[" + item.id + "]" for item in sources)
+                response = self._pack(state, run, intent, reply, "offline_knowledge", source=source,
+                                      sources=sources, citations=[item.id for item in sources],
+                                      notices=notices + ([state["message"]] if state["urgent"] else []))
+                return self._finish(state, memory, run, text, vehicle, response)
+
+            def generate():
+                context = self._context(state, memory, vehicle, component, active,
+                                        sources, web_status, attempted)
+                messages = self._history(state) + [{"role": "user", "content": json.dumps({
+                    "context": context, "new_message": text}, ensure_ascii=False)}]
+                return validate_output(self._complete(messages, token, memory, run), text,
+                                       [source.id for source in sources])
+
+            try:
+                result = generate()
+                if result["search_query"] and not attempted and not state["urgent"]:
+                    attempted = True
+                    sources, web_status, notices = self._search(result["search_query"], token, memory, run)
+                    # At most one retrieval and one final regeneration, even on failure.
+                    result = generate()
+            except ModelError:
+                self._check(token, memory, run)
+                if state["urgent"]:
+                    response = self._pack(state, run, "safety", _urgent_followup(text, state),
+                                          "model_unavailable", notices=[state["message"]])
+                elif known and not needs_search:
+                    intent, reply, source = known
+                    response = self._pack(state, run, intent, reply, "offline_knowledge", source=source,
+                                          notices=["The language model is unavailable; this is a limited offline response."])
+                else:
+                    reply = "The language model is unavailable or returned an invalid reply. Please retry; your case hasn't changed."
+                    if sources:
+                        reply += "\n\nSearch results: " + " ".join("[" + item.id + "]" for item in sources)
+                    response = self._pack(state, run, "clarify",
+                        reply, "model_unavailable", sources=sources,
+                        citations=[item.id for item in sources], notices=notices)
+                return self._finish(state, memory, run, text, vehicle, response, remember=False)
+
             intent, reply, facts = result["intent"], result["reply"], result["facts"]
-            if intent == "safety":
-                # A possible model-detected hazard cannot mark a safety flag
-                # absent or present; re-screen and ask for explicit confirmation.
-                latest = self._action(token, revision, "resume")
-                reply = ("A potentially serious safety concern may be present. Do not continue the journey "
-                         "if a hazard is present. Seek qualified or emergency assistance as appropriate. "
-                         "Report any urgent indicator using the safety control and complete a fresh safety screen.")
+            citations = result["citations"]
+            if result["discarded_citations"]:
+                notices.append("Unrecognized source references were removed.")
+            if intent == "out_of_domain":
+                reply, facts, citations = _REFUSAL, [], []
+            elif state["urgent"]:
+                intent, facts = "safety", []
+                if not reply or _unsafe_reply(reply):
+                    reply = _urgent_followup(text, state)
+                notices.append(state["message"])
+            elif intent == "safety":
+                # A model warning cannot fabricate a present/absent observation.
                 facts = []
-            elif intent == "out_of_domain":
-                reply, facts = _REFUSAL, []
-            elif intent in {"diagnostic", "correction"}:
-                reply = _diagnostic_message(latest)
-                if intent == "correction":
-                    reply = "Please confirm any proposed correction below. Earlier dependent answers may need to be collected again."
-            elif intent == "navigation":
-                reply, facts = ("Use Shop Parts for components, My Garage for vehicle details, or Diagnostics for a structured investigation. The catalog has no verified fitment or live inventory.", [])
-            else:
-                facts = []
-                # Treat generated replies as unverified general education.
-                # No HTML, model-supplied links, commands or actions are rendered.
-                if not reply or _UNSAFE.search(reply):
-                    reply = "I can't verify that response. Please ask a general automotive question or consult a qualified technician."
-            return self._response(latest, text, intent, reply, "local_model", facts)
+                if not reply or _unsafe_reply(reply):
+                    reply = "A serious concern may be present. Seek qualified assistance if a hazard is present, and tell me what you observed."
+                notices.append("A model warning is unconfirmed. It does not clear the vehicle for driving.")
+            elif not reply or _unsafe_reply(reply):
+                reply = ("I can't verify that advice. A symptom alone does not confirm a failed part. "
+                         "Tell me what you observed and I can explain the possibilities without guessing a repair.")
+                citations = []
+            # Current/specification claims must not be returned as verified without citations.
+            if attempted and intent not in {"clarify", "greeting", "out_of_domain", "safety"} and not citations:
+                reply = ("I couldn't verify a source-backed answer for that question. "
+                         "Please check the available sources or retry with the vehicle's make, model, year, engine and market where relevant.")
+                if sources:
+                    reply += "\n\nSearch results: " + " ".join("[" + item.id + "]" for item in sources)
+                    citations = [item.id for item in sources]
+                intent = "clarify"
+            response = self._pack(state, run, intent, reply, "local_model", facts=facts,
+                                  sources=sources, citations=citations, notices=notices)
+            return self._finish(state, memory, run, text, vehicle, response)
         finally:
-            self._model_lock.release()
+            if run.timer:
+                run.timer.cancel()
+            with self._guard:
+                if self._memory.get(token) is memory and memory.active is run:
+                    memory.active = None

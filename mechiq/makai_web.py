@@ -8,6 +8,7 @@ from pathlib import Path
 from mechiq.makai_api import CaseStore, RequestError
 from mechiq.mech_chat import ChatService
 from mechiq.mech_model import OllamaProvider
+from mechiq.mech_search import BraveSearchProvider, SearchError
 from mechiq.makai_photos import CATALOG, PHOTO_CACHE, PHOTOS, download_all, photo_bytes
 
 _ASSETS = {
@@ -38,11 +39,22 @@ def _unique_pairs(pairs):
 class MakaiServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, port=8765, photo_dir=PHOTO_CACHE, provider=None):
+    def __init__(self, port=8765, photo_dir=PHOTO_CACHE, provider=None, search_provider=None):
         super().__init__(("127.0.0.1", port), Handler)
         self.store = CaseStore()
-        self.chat = ChatService(self.store, provider)
+        self.chat = ChatService(self.store, provider, search_provider)
         self.photo_dir = Path(photo_dir)
+        self._model_ready = None
+
+    def readiness(self, refresh=False):
+        provider = self.chat.provider
+        if provider is None:
+            self._model_ready = False
+        elif refresh and hasattr(provider, "health"):
+            self._model_ready = bool(provider.health())
+        return {"model_configured": provider is not None,
+                "model_ready": self._model_ready,
+                "search_configured": self.chat.search_provider is not None}
 
     @property
     def host(self):
@@ -76,7 +88,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Connection", "close")
         self.end_headers()
         self.close_connection = True
-        self.wfile.write(content)
+        try:
+            self.wfile.write(content)
+        except (BrokenPipeError, ConnectionResetError):
+            # A cancelled browser request must not create noisy server failures.
+            pass
 
     def _json(self, status, payload):
         self._send(status, json.dumps(payload, ensure_ascii=True,
@@ -93,6 +109,9 @@ class Handler(BaseHTTPRequestHandler):
         # Ignore search/tracking query strings for GET routing, not API writes.
         # Match an explicit allowlist; never interpret a request as a filesystem path.
         path = self.path.partition("?")[0]
+        if path == "/api/health":
+            self._json(200, self.server.readiness(refresh=True))
+            return
         if path in _PHOTO_ROUTES:
             data = photo_bytes(self.server.photo_dir, _PHOTO_ROUTES[path])
             if data is None:
@@ -115,7 +134,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.headers.get_all("Origin") != ["http://" + self.server.host]):
             self._json(403, {"error": "Only same-origin local requests are accepted."})
             return
-        if self.path not in ("/api/session", "/api/action", "/api/chat"):
+        if self.path not in ("/api/session", "/api/action", "/api/chat", "/api/chat/cancel"):
             self._json(404, {"error": "Not found."})
             return
         try:
@@ -136,9 +155,13 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_pairs)
             if self.path == "/api/session":
                 result = self.server.store.create(payload)
-                result["model_configured"] = self.server.chat.provider is not None
+                if payload.get("previous_session"):
+                    self.server.chat.clear(payload["previous_session"])
+                result.update(self.server.readiness())
             elif self.path == "/api/chat":
                 result = self.server.chat.message(payload)
+            elif self.path == "/api/chat/cancel":
+                result = self.server.chat.cancel(payload)
             else:
                 result = self.server.store.action(payload)
                 if payload.get("kind") == "reset":
@@ -159,21 +182,50 @@ def main():
     parser.add_argument("--photos", action="store_true", help="Download licensed public photos once before starting.")
     parser.add_argument("--model", default=os.environ.get("MAKAI_MODEL") or None,
                         help="Installed local Ollama tag (or MAKAI_MODEL); cloud must be disabled.")
+    parser.add_argument("--search", choices=("off", "brave"),
+                        default=os.environ.get("MAKAI_SEARCH_PROVIDER") or
+                        ("brave" if os.environ.get("BRAVE_API_KEY") else "off"),
+                        help="Explicit web search provider; brave requires BRAVE_API_KEY.")
+    parser.add_argument("--check", action="store_true",
+                        help="Check model availability and configured web search, then exit.")
     args = parser.parse_args()
+    if args.search not in {"off", "brave"}:
+        parser.error("MAKAI_SEARCH_PROVIDER must be off or brave.")
     try:
         provider = OllamaProvider(args.model) if args.model else None
+        search_provider = (BraveSearchProvider(os.environ.get("BRAVE_API_KEY", ""))
+                           if args.search == "brave" else None)
     except ValueError as exc:
         parser.error(str(exc))
     if not 0 <= args.port <= 65535:
         parser.error("Port must be between 0 and 65535.")
+    if args.check:
+        ready = provider is not None and provider.health()
+        print("Language model: " + ("installed and reachable" if ready else "not ready"))
+        search_ready = False
+        if search_provider is None:
+            print("Web search: off (set BRAVE_API_KEY and --search brave to enable)")
+        else:
+            try:
+                results = search_provider.search("site:nhtsa.gov vehicle recalls")
+                search_ready = bool(results)
+                print("Web search: " + ("live response received" if search_ready else "no results received"))
+            except SearchError as exc:
+                print("Web search: " + str(exc))
+        raise SystemExit(0 if ready and (search_provider is None or search_ready) else 1)
     if args.photos:
         failed = download_all()
         if failed:
             print("Some photos are unavailable. Retry --photos later: " + ", ".join(failed), flush=True)
-    with MakaiServer(args.port, provider=provider) as server:
+    with MakaiServer(args.port, provider=provider, search_provider=search_provider) as server:
+        status = server.readiness(refresh=True)
         print(f"MAKAI local research preview: http://{server.host}", flush=True)
         print("Do not deploy this development server or use while driving.", flush=True)
         print("Optional local model: " + (args.model or "not configured; offline mode"), flush=True)
+        if args.model and not status["model_ready"]:
+            print("Model not ready: verify Ollama is running and the selected model is installed.", flush=True)
+        print("Web search: " + ("Brave enabled; minimized questions are sent to its HTTPS API."
+                               if search_provider else "off"), flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
 <meta name="description" content="MAKAI automotive discovery and intelligent diagnostics.">
 <title>MAKAI | Beyond the machine</title>
 <link rel="stylesheet" href="/styles.css">
@@ -26,8 +27,7 @@
    </div>
  </div>
  <nav id="primary-nav" class="nav wrap" aria-label="Main navigation">
-   <a href="/" data-route>Home</a><a href="/parts" data-route>Shop Parts</a><a href="/performance" data-route>Performance</a><a href="/garage" data-route>My Garage</a><a href="/diagnostics" data-route>Diagnostics</a><a href="/compare" data-route>Compare <span id="compare-count"></span></a><a href="/about" data-route>About</a>
-   <button type="button" class="nav-ai" data-chat><span class="spark" aria-hidden="true">✦</span> Mech AI <span aria-hidden="true">↗</span></button>
+   <a href="/" data-route>Home</a><a href="/parts" data-route>Shop Parts</a><a href="/performance" data-route>Performance</a><a href="/garage" data-route>My Garage</a><a href="/compare" data-route>Compare <span id="compare-count"></span></a><a href="/about" data-route>About</a>
  </nav>
 </header>
 <div id="urgent-banner" class="urgent-banner" role="alert" hidden></div>
@@ -36,28 +36,37 @@
 <footer class="footer"><div class="wrap footer-grid">
  <div><a class="logo" href="/" data-route>MAK<span>AI</span><i>.</i></a><p>Engineered with intelligence.<br>Discover. Understand. Drive with knowledge.</p></div>
  <div><h3>Explore MAKAI</h3><a href="/parts" data-route>Component catalog</a><a href="/performance" data-route>Performance</a><a href="/garage" data-route>My Garage</a></div>
- <div><h3>Information</h3><a href="/diagnostics" data-route>Mech AI diagnostics</a><a href="/about" data-route>About &amp; limitations</a><a href="/credits" data-route>Photo credits &amp; licenses</a></div>
+ <div><h3>Information</h3><a href="/about" data-route>About &amp; limitations</a><a href="/credits" data-route>Photo credits &amp; licenses</a></div>
  <div><h3>Research preview</h3><p>Educational examples, not items for sale. Fitment and diagnoses are not confirmed.</p></div>
- </div><div class="wrap footer-bottom">MAKAI / MECHIQ • Local-only prototype. No external requests during browsing.</div></footer>
-<button type="button" class="launcher" id="launcher" data-chat aria-haspopup="dialog"><span class="spark" aria-hidden="true">✦</span><span>Ask Mech AI</span><span aria-hidden="true">↗</span></button>
-<div id="chat-home"></div>
-<dialog id="chat" aria-labelledby="chat-title">
-  <div class="chat-head"><span class="chat-avatar" aria-hidden="true">✦</span><div class="chat-brand"><p class="eyebrow">MAKAI / DIAGNOSTICS</p><h2 id="chat-title">Mech AI<span class="blue">.</span></h2><p class="fine" id="assistant-mode">Connecting to local assistant…</p></div><div class="chat-tools"><button type="button" id="safety-toggle" class="outline" aria-expanded="false" aria-controls="hazard-form">Safety</button><button type="button" id="expand" class="outline" aria-pressed="false">Expand</button><button type="button" id="close-chat" class="outline">Minimize</button></div></div>
-  <p class="safety-note" id="diagnostic-safety" hidden>Do not use while driving. If there is immediate danger, seek emergency assistance. Only report prior observations; do not reproduce a fault.</p>
-  <div class="workspace">
-    <aside class="side"><h3>Vehicle &amp; context</h3><dl id="context"></dl><p class="fine">Reported details, not verified identity.</p></aside>
-    <div class="conversation"><div class="chat-feed" id="chat-feed"><div id="history" class="history" role="log" aria-live="polite"><p id="chat-welcome" class="chat-welcome">Welcome to Mech AI. I’m your personal automotive assistant. How can I help you today?</p></div>
-      <p id="chat-error" class="error" role="alert"></p>
-      <div id="question" class="question" aria-live="polite" hidden></div><div id="proposals" class="proposals" hidden></div>
-      <form id="answer-form" hidden><label for="answer">Your answer</label><div class="answer-row"><input id="answer" autocomplete="off" required><button class="outline" type="submit">Confirm answer</button></div><button type="button" id="unknown" class="text-button">Not sure</button></form>
-      <div id="choices" class="choices"></div>
-      <div class="case-tools" id="case-tools" hidden><button type="button" id="refresh" class="text-button" hidden>Refresh case</button><button type="button" id="resume" class="text-button" hidden>Recheck safety</button><button type="button" id="reset" class="text-button">New conversation</button></div></div>
-      <form id="message-form" class="message-form"><label class="sr-only" for="message">Ask Mech AI</label><textarea id="message" rows="2" maxlength="2000" placeholder="Ask anything about your car…" required></textarea><div class="composer-bottom"><span class="fine" id="message-status" role="status">Enter to send · Shift+Enter for a new line</span><button type="submit" class="primary send-button" aria-label="Send message">↑</button></div></form>
-    </div>
-    <aside class="side"><h3>Inspection &amp; evidence</h3><p id="result-note" class="fine">No advisory yet.</p><ul id="areas"></ul><details><summary>Reported evidence <span id="evidence-count"></span></summary><dl id="evidence"></dl></details></aside>
+ </div><div class="wrap footer-bottom">MAKAI / MECHIQ • Automotive research preview.</div></footer>
+<button type="button" class="launcher" id="launcher" aria-haspopup="dialog" aria-controls="chat" aria-expanded="false"><span class="spark" aria-hidden="true">✦</span><span>Ask MECH AI</span><span aria-hidden="true">↗</span></button>
+<dialog id="chat" aria-labelledby="chat-title" aria-modal="true" data-state="closed">
+  <div class="chat-head">
+    <span class="chat-avatar" aria-hidden="true">✦</span>
+    <div class="chat-brand"><p class="eyebrow">YOUR AUTOMOTIVE ASSISTANT</p><h2 id="chat-title" tabindex="-1">MECH AI<span class="blue">.</span></h2><p class="fine" id="assistant-mode" role="status">Ready when you are</p></div>
+    <div class="chat-tools"><button type="button" id="reset" class="outline" aria-label="Start a new conversation" hidden>New chat</button><button type="button" id="safety-toggle" class="outline" aria-expanded="false" aria-controls="hazard-form">Safety</button><button type="button" id="close-chat" class="outline close-chat" aria-label="Close Mech AI">×</button></div>
   </div>
-  <form id="hazard-form" class="hazard" hidden><label for="hazard">Report an urgent indicator now</label><select id="hazard"><option value="fire_or_smoke">Fire or smoke</option><option value="braking_loss">Loss of braking</option><option value="steering_loss">Loss of steering</option><option value="critical_oil_pressure">Critical oil-pressure warning</option><option value="overheating_warning">Overheating warning</option></select><button type="submit" class="danger">Report and stop</button></form>
-  <p class="fine privacy" id="chat-privacy" hidden>Case and chat context stay in local server memory; reloading loses access. The optional local model gives unverified general explanations. Report urgent indicators explicitly; text screening is incomplete. No verified repair database or roadworthiness assessment.</p>
+  <div id="chat-urgent" class="chat-urgent" role="alert" hidden></div>
+  <div class="chat-feed" id="chat-feed" tabindex="0" aria-label="Conversation">
+    <div id="history" class="history" role="log" aria-live="polite" aria-relevant="additions text"><p id="chat-welcome" class="chat-welcome">Hi, I’m MECH AI. Ask me anything about cars.</p></div>
+    <p id="chat-error" class="error" role="alert" hidden></p>
+    <button type="button" id="retry-message" class="outline retry-message" hidden>Retry message</button>
+    <form id="hazard-form" class="hazard" hidden><p class="safety-note" id="diagnostic-safety">Only report what you have already observed. If there is immediate danger, seek emergency assistance.</p><label for="hazard">Report an urgent vehicle indicator</label><select id="hazard"><option value="fire_or_smoke">Fire or smoke</option><option value="braking_loss">Loss of braking</option><option value="steering_loss">Loss of steering</option><option value="critical_oil_pressure">Critical oil-pressure warning</option><option value="overheating_warning">Overheating warning</option></select><button type="submit" class="danger">Report urgent indicator</button></form>
+    <details id="chat-options" class="chat-options" hidden>
+      <summary>Conversation options</summary>
+      <p class="fine" id="chat-privacy">Your conversation stays in this tab and server memory. A configured online provider can receive the context needed for your request. Web sources may be incomplete; vehicle details are user reports.</p>
+      <div class="chat-context"><h3>Vehicle &amp; context</h3><dl id="context"></dl></div>
+      <div class="case-tools" id="case-tools"><button type="button" id="start-diagnostics" class="outline" aria-expanded="false" aria-controls="guided-check">Start guided check</button><button type="button" id="refresh" class="text-button" hidden>Refresh case</button></div>
+      <section id="guided-check" class="guided-check" aria-label="Optional guided vehicle check" hidden>
+        <div id="question" class="question" aria-live="polite" hidden></div><div id="proposals" class="proposals" hidden></div>
+        <form id="answer-form" hidden><label for="answer">Your answer</label><div class="answer-row"><input id="answer" autocomplete="off" required><button class="outline" type="submit">Confirm answer</button></div><button type="button" id="unknown" class="text-button">Not sure</button></form>
+        <div id="choices" class="choices"></div>
+        <button type="button" id="resume" class="text-button">Recheck safety</button>
+        <p id="result-note" class="fine">No advisory yet.</p><ul id="areas"></ul><details><summary>Reported evidence <span id="evidence-count"></span></summary><dl id="evidence"></dl></details>
+      </section>
+    </details>
+  </div>
+  <form id="message-form" class="message-form"><label class="sr-only" for="message">Ask Mech AI</label><textarea id="message" rows="2" maxlength="2000" placeholder="Ask anything about your car…" dir="auto" required></textarea><div class="composer-bottom"><span class="fine" id="message-status" role="status">Enter to send · Shift+Enter for a new line</span><div class="composer-actions"><button type="button" id="stop-response" class="outline stop-response" hidden>Stop</button><button type="submit" id="send-message" class="primary send-button" aria-label="Send message">↑</button></div></div></form>
 </dialog>
 </body>
 </html>

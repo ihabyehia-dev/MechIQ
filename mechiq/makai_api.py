@@ -54,15 +54,33 @@ class CaseStore:
         self._lock = Lock()
 
     def create(self, payload: dict) -> dict:
-        if type(payload) is not dict or payload:
-            raise RequestError("Expected an empty object.")
+        if type(payload) is not dict or set(payload) not in (set(), {"previous_session"}):
+            raise RequestError("Expected an empty object or previous_session.")
+        previous = payload.get("previous_session")
+        if previous is not None and (type(previous) is not str or len(previous) != 48):
+            raise RequestError("Invalid previous session.")
+        if "previous_session" in payload and previous is None:
+            raise RequestError("Invalid previous session.")
         with self._lock:
-            if len(self._cases) >= 32:
+            old = self._cases.get(previous) if previous else None
+            if previous and old is None:
+                raise RequestError("The previous conversation is unavailable.", 404)
+            if old is None and len(self._cases) >= 32:
                 raise RequestError("Local case capacity reached. Restart the local server to clear all cases.", 503)
             token = secrets.token_hex(24)
-            case = Case()
+            session = InterviewSession()
+            if old and old.urgent:
+                # A new transcript cannot silently declare a known hazard absent.
+                # Other vehicle/diagnostic context starts unknown again.
+                for flag in SafetyFlag:
+                    if old.session.answers.get(flag.value) == "present":
+                        session = session.report_safety(flag, Presence.PRESENT)
+            case = Case(session=session, generation=old.generation + 1 if old else 0)
+            result = snapshot(token, case)
             self._cases[token] = case
-            return snapshot(token, case)
+            if previous:
+                del self._cases[previous]
+            return result
 
     def action(self, payload: dict) -> dict:
         keys = {"session", "revision", "kind", "question_id", "value"}
