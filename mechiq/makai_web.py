@@ -2,6 +2,7 @@
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 
 from mechiq.makai_api import CaseStore, RequestError
@@ -156,7 +157,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--photos", action="store_true", help="Download licensed public photos once before starting.")
-    parser.add_argument("--model", help="Explicit installed local Ollama model tag; cloud must be disabled.")
+    parser.add_argument("--model", default=os.environ.get("MAKAI_MODEL") or None,
+                        help="Installed local Ollama tag (or MAKAI_MODEL); cloud must be disabled.")
     args = parser.parse_args()
     try:
         provider = OllamaProvider(args.model) if args.model else None
