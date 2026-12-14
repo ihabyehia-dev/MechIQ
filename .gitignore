@@ -11,4 +11,5 @@ dist/
 .env.*
 !.env.example
 .local/
+browser-results/
 data/private/

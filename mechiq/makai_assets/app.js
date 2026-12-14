@@ -5,7 +5,7 @@ const link=(text,href,cls)=>{const a=el("a",text,cls);a.href=href;a.dataset.rout
 const button=(text,fn,cls="outline")=>{const b=el("button",text,cls);b.type="button";b.addEventListener("click",fn);return b;};
 const add=(node,...children)=>{node.append(...children);return node;};
 const main=$("main");
-let data,productMap,categoryMap,photoMap,heroSlide=0,lastPage="/",ready=false;
+let data,productMap,categoryMap,photoMap,heroSlide=0,ready=false;
 const favorites=new Set(),comparisons=new Set(),recent=[];
 function restoreSet(key,set,max) {
   try {const values=JSON.parse(localStorage.getItem(key)||"[]");if(Array.isArray(values))for(const id of values.slice(0,max))if(productMap.has(id))set.add(id);}catch{}
@@ -22,7 +22,6 @@ function photo(id,cls="",eager=false) {
   return add(f,add(frame,image,missing),credit);
 }
 function photoStatus(){const p=el("p","Real photographs are illustrative examples, not verified products for sale. Image credits and license links are available on each page.","fine");return p;}
-function chatButton(text="Ask Mech AI",cls="primary"){return button(text,()=>openChat(),cls);}
 function heading(kicker,title,description){return add(el("div",undefined,"page-title"),el("p",kicker,"eyebrow"),el("h1",title),el("p",description,"muted"));}
 function breadcrumb(items){const nav=el("nav",undefined,"bread");nav.setAttribute("aria-label","Breadcrumb");nav.append(link("Home","/"));for(const [label,href] of items){nav.append(el("span","/"),href?link(label,href):el("span",label));}return nav;}
 function rowActions(...nodes){return add(el("div",undefined,"actions"),...nodes);}
@@ -45,7 +44,7 @@ function card(p){
   const c=categoryMap.get(p.category),node=el("article",undefined,"part");
   const title=el("h3");title.append(link(p.name,"/parts/"+p.id,"part-link"));
   const favorite=productButton(p);favorite.dataset.compact="true";favorite.classList.add("favorite-icon");const visual=add(el("div",undefined,"product-visual"),photo(p.photo),favorite);
-  return add(node,visual,el("span",c.name,"tag"),title,el("p","Fitment not verified","fine"),add(el("div",undefined,"product-actions"),link("Explore component →","/parts/"+p.id,"product-detail-link"),productButton(p,true)));
+  return add(node,visual,el("span",c.name,"tag"),title,el("p","Fitment not verified","fine"),add(el("div",undefined,"product-actions"),link("Explore component\u00a0→","/parts/"+p.id,"product-detail-link"),productButton(p,true)));
 }
 function componentGrid(items){const grid=el("div",undefined,"catalog-grid");grid.append(...items.map(card));return grid;}
 function empty(message){return add(el("div",undefined,"empty"),el("p",message),link("Browse all components","/parts","primary"));}
@@ -53,7 +52,7 @@ const slides=[
 {photo:"hero",kicker:"PERFORMANCE MEETS INTELLIGENCE",first:"BUILT FOR ",accent:"THE DRIVE.",description:"Precision engineering. Automotive knowledge. One place to explore your car and talk to Mech AI.",primary:"Explore parts",href:"/parts"},
 {photo:"performance",kicker:"MAKAI PERFORMANCE",first:"PRECISION BEFORE ",accent:"POWER.",description:"Get to know the systems behind performance, from engine operation to wheels and braking.",primary:"Discover performance",href:"/performance"}
 ];
-function hero(){const s=slides[heroSlide],title=el("h1",s.first);title.append(el("span",s.accent));const copy=add(el("div",undefined,"hero-copy"),el("p",s.kicker,"eyebrow"),title,el("p",s.description),rowActions(link(s.primary,s.href,"primary"),chatButton("Ask Mech AI","outline")),el("p","Educational catalog • No commercial inventory","fine"));return add(el("section",undefined,"hero"),copy,photo(s.photo,"hero-photo",true));}
+function hero(){const s=slides[heroSlide],title=el("h1",s.first);title.append(el("span",s.accent));const copy=add(el("div",undefined,"hero-copy"),el("p",s.kicker,"eyebrow"),title,el("p",s.description),rowActions(link(s.primary,s.href,"primary")),el("p","Educational catalog • No commercial inventory","fine"));return add(el("section",undefined,"hero"),copy,photo(s.photo,"hero-photo",true));}
 function home(){
   const block=el("div"),banner=hero();banner.id="hero-banner";
   const promos=el("div",undefined,"promo-stack");
@@ -65,7 +64,7 @@ function home(){
   const trust=el("div",undefined,"trust-strip");for(const [a,b] of [["Vehicle-first discovery","Start with your own vehicle context."],["Real component photography","Licensed illustrative examples."],["Mech AI assistance","Ask questions or start an investigation."]])trust.append(add(el("div",undefined,"trust-item"),el("strong",a),el("span",b)));block.append(trust);
   block.append(railSection("Shop by category","Find the system you want to understand.",data.categories.map(catCard),link("All parts →","/parts","link-more")));
   block.append(railSection("Discover performance","Explore the engineering behind motion.",["engine","turbo","wheel","brake-disc","shock","exhaust"].map(id=>card(productMap.get(id))),link("Explore →","/performance","link-more")));
-  block.append(section("Your garage, your intelligence","",add(el("div",undefined,"callout"),add(el("div"),el("p","MECH AI / VEHICLE INTELLIGENCE","eyebrow"),el("h2","Understand what your car is telling you."),el("p","Choose your vehicle, answer relevant questions and see reported evidence, without assuming a fault.","muted"),rowActions(link("My Garage","/garage","primary"),chatButton("Talk to Mech AI","outline"))),photo("workshop"))));
+  block.append(section("Your garage, your intelligence","",add(el("div",undefined,"callout"),add(el("div"),el("p","MECH AI / VEHICLE INTELLIGENCE","eyebrow"),el("h2","Understand what your car is telling you."),el("p","Save your vehicle's details, then use Ask MECH AI whenever you want to understand more.","muted"),rowActions(link("My Garage","/garage","primary"))),photo("workshop"))));
   if(recent.length)block.append(railSection("Recently viewed","Continue exploring.",recent.map(id=>card(productMap.get(id)))));
   block.append(photoStatus());return block;
 }
@@ -89,16 +88,16 @@ function catalogPage(category,searchMode=false,favoriteMode=false){
   content.append(toolbar,results,photoStatus());shell.append(filterPanel(category),content);sectionNode.append(shell);draw();return sectionNode;
 }
 function detailPage(p){const c=categoryMap.get(p.category);const pos=recent.indexOf(p.id);if(pos>=0)recent.splice(pos,1);recent.unshift(p.id);if(recent.length>6)recent.pop();const root=el("div");root.append(breadcrumb([["Parts","/parts"],[c.name,"/parts/category/"+c.id],[p.name,null]]));
-  const copy=add(el("div",undefined,"detail-copy"),el("p",c.name.toUpperCase(),"eyebrow"),el("h1",p.name),el("p",p.description,"muted"),el("span","Educational component example","tag"),rowActions(productButton(p),productButton(p,true)),add(el("div",undefined,"info-box"),el("h3","Vehicle compatibility"),el("p",p.fitment),el("p","No fitment is verified. Confirm with the manufacturer or a qualified technician.","fine")),rowActions(link("Select vehicle","/garage","primary"),chatButton("Ask Mech AI","outline")),el("p","Ask Mech AI about this component or your vehicle. The assistant cannot verify fitment or confirm a fault from an image.","fine"));
+  const copy=add(el("div",undefined,"detail-copy"),el("p",c.name.toUpperCase(),"eyebrow"),el("h1",p.name),el("p",p.description,"muted"),el("span","Educational component example","tag"),rowActions(productButton(p),productButton(p,true)),add(el("div",undefined,"info-box"),el("h3","Vehicle compatibility"),el("p",p.fitment),el("p","No fitment is verified. Confirm with the manufacturer or a qualified technician.","fine")),rowActions(link("Select vehicle","/garage","primary")),el("p","Use the Ask MECH AI button to discuss this component or your vehicle. Fitment cannot be confirmed from an image.","fine"));
   root.append(add(el("div",undefined,"detail-grid"),photo(p.photo,"",true),copy));
   const related=data.products.filter(x=>x.id!==p.id&&x.category===p.category);if(related.length)root.append(railSection("Related components","Explore this automotive system.",related.map(card)));
   root.append(photoStatus());return root;
 }
 function performance(){const title=el("h1","PRECISION BEFORE ");title.append(el("span","POWER."));const root=el("div");root.append(breadcrumb([["Performance",null]]),add(el("div",undefined,"hero performance-hero"),add(el("div",undefined,"hero-copy"),el("p","MAKAI / PERFORMANCE","eyebrow"),title,el("p","Explore the engineering behind motion, control and braking. Verified fitment and professional inspection come first."),rowActions(link("Engine components","/parts/category/engines","primary"),link("Braking systems","/parts/category/brakes","outline"))),photo("performance","hero-photo",true)),railSection("Performance essentials","Discover components, not unverified upgrades.",["engine","turbo","exhaust","wheel","tire","brake-disc","shock"].map(id=>card(productMap.get(id)))),photoStatus());return root;}
-function garage(){const root=el("div");root.append(breadcrumb([["My Garage",null]]),heading("MAKAI / MY GARAGE","Your vehicle, your journey.","Prepare your vehicle's reported details. They are offered during the diagnostic interview after safety screening."));
+function garage(){const root=el("div");root.append(breadcrumb([["My Garage",null]]),heading("MAKAI / MY GARAGE","Your vehicle, your journey.","Save your vehicle's details to give Mech AI useful context for your next question."));
   const form=el("form",undefined,"garage-form");form.id="garage-form";for(const [name,title,placeholder] of [["make","Manufacturer","e.g. Hyundai"],["model","Model","e.g. Sonata"],["model_year","Model year","1996"]]){const input=el("input");input.name=name;input.maxLength=name==="model_year"?4:100;input.placeholder=placeholder;input.value=vehicleDraft[name]||"";if(name==="model_year"){input.inputMode="numeric";input.pattern="[0-9]{4}";}form.append(add(el("label",title),input));}
-  const submit=el("button","Use vehicle in Mech AI","primary");submit.type="submit";const note=el("p","The vehicle draft stays in this tab. No verified identity or account synchronization.","fine wide");note.id="garage-status";note.setAttribute("role","status");form.append(submit,note,button("Clear vehicle",()=>{vehicleDraft={};form.reset();form.querySelectorAll("input").forEach(i=>i.value="");vehicleLabel();note.textContent="Vehicle draft cleared.";},"outline"));
-  form.addEventListener("submit",event=>{event.preventDefault();vehicleDraft=Object.fromEntries(new FormData(form));vehicleLabel();note.textContent="Vehicle prepared. Ask a question or describe a concern; confirm the details if an investigation is needed.";if(diagnosticActive&&state?.question&&!state.question.options.length&&vehicleDraft[state.question.id])$("answer").value=vehicleDraft[state.question.id];openChat();});
+  const submit=el("button","Save vehicle","primary");submit.type="submit";const note=el("p","Your vehicle details stay in this tab. They are reported context, not a verified vehicle identity.","fine wide");note.id="garage-status";note.setAttribute("role","status");form.append(submit,note,button("Clear vehicle",()=>{vehicleDraft={};form.reset();form.querySelectorAll("input").forEach(i=>i.value="");vehicleLabel();renderState();note.textContent="Vehicle details cleared.";},"outline"));
+  form.addEventListener("submit",event=>{event.preventDefault();vehicleDraft=Object.fromEntries([...new FormData(form)].map(([key,value])=>[key,String(value).trim()]));vehicleLabel();renderState();note.textContent="Vehicle saved. Use Ask MECH AI whenever you are ready to chat.";if(diagnosticActive&&state?.question&&!state.question.options.length&&vehicleDraft[state.question.id])$("answer").value=vehicleDraft[state.question.id];});
   const intro=add(el("div",undefined,"info-box"),photo("workshop"),el("h3","Vehicle workspace"),el("p","Maintenance history, multiple vehicles and durable diagnostic records are planned. This release stores only the current tab's vehicle draft."));root.append(add(el("div",undefined,"garage-layout"),form,intro));return root;
 }
 function vehicleLabel(){$("vehicle-label").textContent=[vehicleDraft.make,vehicleDraft.model,vehicleDraft.model_year].filter(Boolean).join(" ")||"Select vehicle ›";}
@@ -107,15 +106,14 @@ function compare(){const root=el("div");root.append(breadcrumb([["Compare",null]
   const table=el("table",undefined,"compare-table"),thead=el("thead"),first=el("tr");first.append(el("th","Component"));for(const p of list)first.append(add(el("th"),photo(p.photo),link(p.name,"/parts/"+p.id,"link-more"),productButton(p,true)));thead.append(first);table.append(thead);
   const tbody=el("tbody");for(const [label,get] of [["System",p=>categoryMap.get(p.category).name],["Function",p=>p.description],["Fitment factors",p=>p.fitment],["Compatibility",()=>"Not verified"],["Commercial data",()=>"Not available"]]){const tr=el("tr");tr.append(el("th",label));for(const p of list)tr.append(el("td",get(p)));tbody.append(tr);}table.append(tbody);root.append(add(el("div",undefined,"compare-wrap"),table));return root;
 }
-function about(){return add(el("div"),breadcrumb([["About MAKAI",null]]),heading("ENGINEERED WITH INTELLIGENCE","Beyond the machine.","MAKAI combines automotive discovery and structured diagnostics in an educational research prototype."),add(el("div",undefined,"callout"),add(el("div"),el("h2","Mech AI, built on MechIQ."),el("p","The real Python engine asks adaptive questions, screens reported hazards and displays evidence. The structured engine can be used alone, or with an explicitly configured local language model. It cannot certify roadworthiness, confirm component failure, verify fitment or sell parts.","muted"),rowActions(link("Read image credits","/credits","outline"),link("Open diagnostics","/diagnostics","primary"))),photo("workshop")));}
+function about(){return add(el("div"),breadcrumb([["About MAKAI",null]]),heading("ENGINEERED WITH INTELLIGENCE","Beyond the machine.","MAKAI brings automotive discovery and conversation together."),add(el("div",undefined,"callout"),add(el("div"),el("h2","Mech AI, built on MechIQ."),el("p","Ask questions about your car, compare automotive ideas, and follow up naturally. A configured language model powers open-ended conversation; web search can add current sources when enabled. Mech AI cannot certify roadworthiness, confirm a component failure, verify fitment or sell parts.","muted"),rowActions(link("Read image credits","/credits","outline"))),photo("workshop")));}
 function credits(){const root=el("div");root.append(breadcrumb([["Photo credits",null]]),heading("MAKAI / IMAGE PROVENANCE","Photography & licenses","Photographs are sourced from Wikimedia Commons and installed locally on request. Images may be resized by Wikimedia and cropped in the interface; no endorsement is implied."));const list=el("div",undefined,"credit-list");for(const p of data.photos){const src=el("a","Original photograph");src.href=p.source;src.target="_blank";src.rel="noopener noreferrer";const lic=el("a",p.license);lic.href=p.license_url;lic.target="_blank";lic.rel="noopener noreferrer";list.append(add(el("div",undefined,"credit-item"),el("strong",p.file),el("p",p.author,"fine"),add(el("div",undefined,"actions"),src,lic)));}root.append(list);return root;}
-function diagnosticPage(){return add(el("div"),breadcrumb([["Diagnostics",null]]),heading("MAKAI / MECH AI","Your automotive intelligence.","Ask automotive questions, or investigate a vehicle concern with evidence-aware diagnostics."),el("div",undefined,"diagnostic-slot"));}
 function navigate(href){if(!ready)return;const target=new URL(href,location.origin);if(target.origin!==location.origin)return;if(target.pathname+target.search===location.pathname+location.search)return;window.history.pushState({},"",target.pathname+target.search);renderRoute(true);}
 function renderRoute(focus=true){
+  // Old bookmarks remain useful without a second chat page or component.
+  const legacyChat=location.pathname==="/diagnostics";
+  if(legacyChat)window.history.replaceState({},"","/");
   const path=location.pathname;
-  if(dialog.open)dismissCompact(false);
-  $("chat-home").append(dialog);dialog.classList.remove("full");
-  document.body.classList.toggle("diagnostics-page",path==="/diagnostics");
   let view,title;
   if(path==="/"){view=home();title="Beyond the machine";}
   else if(path==="/parts"){view=catalogPage();title="Shop parts";}
@@ -126,7 +124,6 @@ function renderRoute(focus=true){
   else if(path==="/garage"){view=garage();title="My Garage";}
   else if(path==="/about"){view=about();title="About";}
   else if(path==="/credits"){view=credits();title="Photo credits";}
-  else if(path==="/diagnostics"){view=diagnosticPage();title="Mech AI diagnostics";}
   else if(path.startsWith("/parts/category/")&&categoryMap.has(path.slice(16))){const id=path.slice(16);view=catalogPage(id);title=categoryMap.get(id).name;}
   else if(path.startsWith("/parts/")&&productMap.has(path.slice(7))){const p=productMap.get(path.slice(7));view=detailPage(p);title=p.name;}
   else{view=add(el("div"),heading("404 / MAKAI","Page not found","This page is not available."),link("Return home","/","primary"));title="Page not found";}
@@ -134,233 +131,770 @@ function renderRoute(focus=true){
   document.querySelectorAll("#primary-nav a").forEach(a=>{const href=a.getAttribute("href"),current=href===path||(href==="/parts"&&path.startsWith("/parts/"));if(current)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
   $("global-query").value=path==="/search"?(new URLSearchParams(location.search).get("q")||"").slice(0,100):"";
   $("primary-nav").classList.remove("open");$("mobile-menu").setAttribute("aria-expanded","false");
-  if(path==="/diagnostics"){dialog.classList.add("full");view.querySelector(".diagnostic-slot").append(dialog);$("expand").textContent="Compact";$("expand").setAttribute("aria-pressed","true");$("close-chat").textContent="Back";dialog.show();openChat();}
-  else{$("expand").textContent="Expand";$("expand").setAttribute("aria-pressed","false");$("close-chat").textContent="Minimize";lastPage=path+location.search;}
   syncProductButtons();counters();vehicleLabel();
-  if(focus){window.scrollTo(0,0);main.focus({preventScroll:true});}
+  if(focus&&!dialog.open){window.scrollTo(0,0);main.focus({preventScroll:true});}
+  if(legacyChat)openChat();
 }
 document.addEventListener("click",e=>{const a=e.target.closest("a[data-route]");if(!a||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;if(!ready)return;e.preventDefault();navigate(a.getAttribute("href"));});
 window.addEventListener("popstate",()=>{if(ready)renderRoute(true);});
 $("global-search").addEventListener("submit",e=>{e.preventDefault();navigate("/search?q="+encodeURIComponent($("global-query").value.trim()));});
 $("mobile-menu").addEventListener("click",()=>{const open=$("primary-nav").classList.toggle("open");$("mobile-menu").setAttribute("aria-expanded",String(open));});
 async function boot(){try{const response=await fetch("/catalog.json",{cache:"no-store"});if(!response.ok)throw Error("Catalog unavailable");data=await response.json();productMap=new Map(data.products.map(p=>[p.id,p]));categoryMap=new Map(data.categories.map(c=>[c.id,c]));photoMap=new Map(data.photos.map(p=>[p.id,p]));restoreSet("makai.favorites.v1",favorites,data.products.length);restoreSet("makai.compare.v1",comparisons,4);ready=true;renderRoute(false);}catch(error){main.replaceChildren(heading("MAKAI","Unable to load the catalog","Reload the page or restart the local server."));}}
-const dialog=$("chat");
-let state=null,busy=false,chatBusy=false,uncertain=false,hazardPending=false,queuedHazard=null;
-let diagnosticActive=false,modelConfigured=false,vehicleDraft={},opener=null,restoreFocus=false,answerKey="",safetyExpanded=false;
-const WELCOME="Welcome to Mech AI. I’m your personal automotive assistant. How can I help you today?";
-function showWelcome(){const welcome=el("p",WELCOME,"chat-welcome");welcome.id="chat-welcome";$("history").replaceChildren(welcome);}
-function setSafetyVisibility(){const shown=safetyExpanded||diagnosticActive||hazardPending||!!state?.urgent;$("hazard-form").hidden=!shown;$("chat-privacy").hidden=!shown;$("diagnostic-safety").hidden=!shown;$("safety-toggle").setAttribute("aria-expanded",String(shown));}
-const proposals=new Map();
-const label=value=>String(value).replaceAll("_"," ");
-function bubble(text,user=false,source=null){
-  const feed=$("chat-feed"),nearBottom=feed.scrollHeight-feed.scrollTop-feed.clientHeight<100;
+const dialog = $("chat");
+const launcher = $("launcher");
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const WELCOME = "Hi, I’m MECH AI. Ask me anything about cars.";
+let state = null, busy = false, uncertain = false, hazardPending = false, queuedHazard = null;
+let diagnosticActive = false, modelConfigured = false, modelReady = null, searchConfigured = false;
+let vehicleDraft = {}, answerKey = "", safetyExpanded = false;
+let activeRequest = null, previousAttempt = null, cancelPending = false, sessionPromise = null;
+let healthPromise = null;
+let conversationVersion = 0, modalVersion = 0, opener = launcher, scrollLock = null;
+let feedScroll = 0, followFeed = true, backdropPressed = false;
+const proposals = new Map();
+const label = value => String(value).replaceAll("_", " ");
+
+function setError(message = "") {
+  $("chat-error").textContent = message;
+  $("chat-error").hidden = !message;
+}
+function showWelcome() {
+  const welcome = el("p", WELCOME, "chat-welcome");
+  welcome.id = "chat-welcome";
+  $("history").replaceChildren(welcome);
+  feedScroll = 0;
+  followFeed = true;
+}
+function updateViewport() {
+  if (!dialog.open) return;
+  const viewport = window.visualViewport;
+  dialog.style.setProperty("--chat-viewport-height", (viewport?.height || innerHeight) + "px");
+  dialog.style.setProperty("--chat-viewport-top", (viewport?.offsetTop || 0) + "px");
+}
+function lockPage() {
+  if (scrollLock) return;
+  const body = document.body, keys = ["position", "top", "left", "width", "overflow", "paddingRight"];
+  const styles = Object.fromEntries(keys.map(key => [key, body.style[key]]));
+  const scrollbar = Math.max(0, innerWidth - document.documentElement.clientWidth);
+  scrollLock = {x: scrollX, y: scrollY, styles};
+  body.style.position = "fixed";
+  body.style.top = -scrollLock.y + "px";
+  body.style.left = -scrollLock.x + "px";
+  body.style.width = "100%";
+  body.style.overflow = "hidden";
+  if (scrollbar) body.style.paddingRight = (parseFloat(getComputedStyle(body).paddingRight) + scrollbar) + "px";
+  body.classList.add("chat-open");
+}
+function unlockPage() {
+  if (!scrollLock) return;
+  const saved = scrollLock, root = document.documentElement;
+  scrollLock = null;
+  document.body.classList.remove("chat-open");
+  Object.assign(document.body.style, saved.styles);
+  const behavior = root.style.scrollBehavior;
+  root.style.scrollBehavior = "auto";
+  window.scrollTo(saved.x, saved.y);
+  root.style.scrollBehavior = behavior;
+}
+function finishModalClose(returnFocus = true) {
+  dialog.dataset.state = "closed";
+  launcher.setAttribute("aria-expanded", "false");
+  unlockPage();
+  if (returnFocus) {
+    const target = opener?.isConnected ? opener : launcher;
+    target.focus({preventScroll: true});
+  }
+}
+async function waitForMotion(version) {
+  if (reducedMotion.matches) return;
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  if (version !== modalVersion) return;
+  const animations = dialog.getAnimations().filter(animation =>
+    Number.isFinite(animation.effect?.getComputedTiming().endTime));
+  if (!animations.length) return;
+  let timer;
+  await Promise.race([
+    Promise.allSettled(animations.map(animation => animation.finished)),
+    new Promise(resolve => {timer = setTimeout(resolve, 450);})
+  ]);
+  clearTimeout(timer);
+}
+function cancelModalMotion() {
+  dialog.getAnimations().forEach(animation => animation.cancel());
+}
+function focusComposer() {
+  if (!dialog.open || dialog.dataset.state === "closing") return;
+  // Avoid forcing the mobile keyboard over the welcome message.
+  (matchMedia("(max-width: 640px)").matches ? $("chat-title") : $("message")).focus({preventScroll: true});
+}
+function scrollFeed(force = false) {
+  if (!dialog.open) {
+    if (force) followFeed = true;
+    return;
+  }
+  const feed = $("chat-feed");
+  if (force || followFeed) feed.scrollTop = feed.scrollHeight;
+  feedScroll = feed.scrollTop;
+}
+function sizeComposer() {
+  const input = $("message");
+  if (!dialog.open) return;
+  updateViewport();
+  input.style.height = "auto";
+  input.style.height = Math.min(144, Math.max(56, input.scrollHeight)) + "px";
+  scrollFeed();
+}
+async function revealChat(event) {
+  if (dialog.open && dialog.dataset.state !== "closing") return;
+  const version = ++modalVersion;
+  cancelModalMotion();
+  if (!dialog.open) {
+    opener = event?.currentTarget instanceof HTMLElement ? event.currentTarget : launcher;
+    lockPage();
+    dialog.dataset.state = "opening";
+    dialog.showModal();
+    updateViewport();
+    launcher.setAttribute("aria-expanded", "true");
+    requestAnimationFrame(() => {
+      if (version !== modalVersion || !dialog.open) return;
+      sizeComposer();
+      $("chat-feed").scrollTop = followFeed ? $("chat-feed").scrollHeight : feedScroll;
+      focusComposer();
+    });
+  } else {
+    dialog.dataset.state = "opening";
+    focusComposer();
+  }
+  await waitForMotion(version);
+  if (version === modalVersion && dialog.open) dialog.dataset.state = "open";
+}
+async function closeChat(returnFocus = true) {
+  if (!dialog.open || dialog.dataset.state === "closing") return;
+  const version = ++modalVersion;
+  feedScroll = $("chat-feed").scrollTop;
+  cancelModalMotion();
+  dialog.dataset.state = "closing";
+  await waitForMotion(version);
+  if (version !== modalVersion || !dialog.open) return;
+  dialog.close();
+  finishModalClose(returnFocus);
+}
+
+async function request(path, payload, timeout = 12000, signal = null) {
+  const controller = new AbortController();
+  const abort = () => controller.abort(signal?.reason);
+  if (signal?.aborted) abort();
+  else signal?.addEventListener("abort", abort, {once: true});
+  const timer = setTimeout(() => controller.abort(new DOMException("Request timed out", "TimeoutError")), timeout);
+  try {
+    const response = await fetch(path, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      credentials: "same-origin",
+      body: JSON.stringify(payload),
+      cache: "no-store",
+      signal: controller.signal
+    });
+    let result;
+    try {result = await response.json();}
+    catch {throw new Error("The server returned an unreadable response. Please retry.");}
+    if (!response.ok) {
+      const error = new Error(typeof result.error === "string" ? result.error : "Request failed. Please retry.");
+      error.status = response.status;
+      throw error;
+    }
+    return result;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
+  }
+}
+function providerStatus(mode = "") {
+  if (mode === "safety") return "Here to help you stay safe";
+  if (mode === "model_unavailable") return "AI connection unavailable";
+  if (mode === "offline_knowledge" || (!modelConfigured && !mode)) return "Limited offline mode";
+  if (mode === "web_search" || mode === "web_grounded") return "Answer with web sources";
+  if (modelConfigured && modelReady === false) return "AI connection needs attention";
+  return modelConfigured || mode === "local_model" || mode === "hosted_model" ? "Your automotive assistant" : "Ready when you are";
+}
+function applyCapabilities(snapshot) {
+  modelConfigured = snapshot.model_configured === true;
+  modelReady = typeof snapshot.model_ready === "boolean" ? snapshot.model_ready : null;
+  searchConfigured = snapshot.search_configured === true;
+  $("assistant-mode").textContent = providerStatus();
+}
+function responseStatus(result) {
+  const sources = sourceMapFor(result);
+  const cited = (Array.isArray(result.citations) ? result.citations : []).map(id => sources.get(id)).filter(Boolean);
+  if (!cited.length) return providerStatus(result.mode);
+  if (result.mode === "model_unavailable") return "Search results · AI unavailable";
+  if (result.mode === "offline_knowledge") return cited.some(source => source.kind !== "reference") ?
+    "Search results · AI offline" : "Offline answer · reference";
+  return "Answer with sources";
+}
+async function ensureSession() {
+  if (state) return true;
+  if (sessionPromise) return sessionPromise;
+  const version = conversationVersion;
+  busy = true;
+  $("assistant-mode").textContent = "Connecting…";
+  syncControls();
+  sessionPromise = (async () => {
+    try {
+      const result = await request("/api/session", {});
+      if (version !== conversationVersion) return false;
+      state = result;
+      applyCapabilities(result);
+      setError();
+      renderState();
+      return true;
+    } catch (error) {
+      if (version === conversationVersion) {
+        setError("Could not start the conversation. " + error.message);
+        $("assistant-mode").textContent = "Connection unavailable";
+      }
+      return false;
+    } finally {
+      if (version === conversationVersion) {
+        busy = false;
+        sessionPromise = null;
+        syncControls();
+      }
+    }
+  })();
+  return sessionPromise;
+}
+async function openChat(event) {
+  revealChat(event);
+  if (await ensureSession()) refreshHealth();
+}
+function refreshHealth() {
+  if (healthPromise) return;
+  const version = conversationVersion, controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  healthPromise = (async () => {
+    try {
+      const response = await fetch("/api/health", {cache: "no-store", credentials: "same-origin", signal: controller.signal});
+      if (!response.ok) return;
+      const health = await response.json();
+      if (version === conversationVersion && state && typeof health.model_configured === "boolean") applyCapabilities(health);
+    } catch {
+      // A health probe never blocks a question or overwrites the last usable connection state.
+    } finally {
+      clearTimeout(timer);
+      healthPromise = null;
+    }
+  })();
+}
+
+function sourceMapFor(result) {
+  const map = new Map();
+  const sources = Array.isArray(result?.sources) ? result.sources : [];
+  for (const source of sources.slice(0, 12)) {
+    if (!source || typeof source.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(source.id) ||
+        typeof source.url !== "string" || source.url.length > 2048 || typeof source.title !== "string") continue;
+    try {
+      const url = new URL(source.url);
+      if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || !url.hostname) continue;
+      const host = url.hostname.toLowerCase();
+      if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
+          host === "[::1]" || /^(?:0|10|127|169\.254|192\.168)\./.test(host) ||
+          /^172\.(?:1[6-9]|2\d|3[01])\./.test(host)) continue;
+      if (!map.has(source.id)) map.set(source.id, {
+        id: source.id, title: source.title.slice(0, 240) || url.hostname,
+        url: url.href, host: url.hostname.replace(/^www\./, ""), kind: String(source.kind || ""),
+        retrieved_at: typeof source.retrieved_at === "string" ? source.retrieved_at : ""
+      });
+    } catch {}
+  }
+  return map;
+}
+function sourceLink(source, text, cls = "source-link") {
+  const anchor = el("a", text, cls);
+  anchor.href = source.url;
+  anchor.target = "_blank";
+  anchor.rel = "noopener noreferrer";
+  anchor.setAttribute("aria-label", source.title + " — " + source.host);
+  return anchor;
+}
+function inlineText(target, text, sources, allowed) {
+  // Rich text is assembled as nodes. HTML and model-written URLs are never executed or linkified.
+  const pattern = /(\*\*([^*\n]+)\*\*|\x60([^\x60\n]+)\x60|\[([A-Za-z0-9_-]{1,64})\])/g;
+  let offset = 0;
+  for (const match of text.matchAll(pattern)) {
+    target.append(document.createTextNode(text.slice(offset, match.index)));
+    if (match[2]) target.append(el("strong", match[2]));
+    else if (match[3]) target.append(el("code", match[3]));
+    else if (allowed.has(match[4]) && sources.has(match[4])) {
+      target.append(sourceLink(sources.get(match[4]), "[" + ([...allowed].indexOf(match[4]) + 1) + "]", "citation"));
+    } else target.append(document.createTextNode(match[0]));
+    offset = match.index + match[0].length;
+  }
+  target.append(document.createTextNode(text.slice(offset)));
+}
+function replyContent(text, sources, allowed) {
+  const content = el("div", undefined, "bubble-content");
+  let list = null, paragraph = [];
+  const flush = () => {
+    if (!paragraph.length) return;
+    const p = el("p");
+    inlineText(p, paragraph.join("\n"), sources, allowed);
+    content.append(p);
+    paragraph = [];
+  };
+  for (const line of String(text).split("\n")) {
+    const item = line.match(/^\s*(?:([-*])|(\d+)\.)\s+(.+)$/);
+    const heading = line.match(/^#{1,4}\s+(.+)$/);
+    if (item) {
+      flush();
+      const tag = item[2] ? "OL" : "UL";
+      if (!list || list.tagName !== tag) {list = el(tag.toLowerCase());content.append(list);}
+      const li = el("li");
+      inlineText(li, item[3], sources, allowed);
+      list.append(li);
+    } else {
+      list = null;
+      if (heading) {flush();const h = el("h3");inlineText(h, heading[1], sources, allowed);content.append(h);}
+      else if (!line.trim()) flush();
+      else paragraph.push(line);
+    }
+  }
+  flush();
+  return content;
+}
+function renderSources(node, sources, allowed) {
+  const used = [...allowed].map(id => sources.get(id)).filter(Boolean);
+  if (!used.length) return;
+  const details = el("details", undefined, "message-sources");
+  details.append(el("summary", "Sources · " + used.length));
+  const list = el("ul", undefined, "source-list");
+  for (const [index, source] of used.entries()) {
+    const li = el("li");
+    li.append(sourceLink(source, "[" + (index + 1) + "] " + source.title));
+    const kind = /snippet|search_result/i.test(source.kind) ? "Search snippet" :
+      /^(?:page|fetched_page|full_page)$/i.test(source.kind) ? "Page source" : "Web source";
+    const when = new Date(source.retrieved_at);
+    const date = source.retrieved_at && !Number.isNaN(when.getTime()) ?
+      " · Retrieved " + when.toLocaleDateString(undefined, {year: "numeric", month: "short", day: "numeric"}) : "";
+    li.append(el("small", source.host + " · " + kind + date, "source-meta"));
+    list.append(li);
+  }
+  details.append(list);
+  node.append(details);
+}
+function bubble(text, user = false, result = null) {
   $("chat-welcome")?.remove();
-  const node=el("p",text,user?"bubble user":"bubble");node.dir="auto";
-  if(source==="https://www.nhtsa.gov/vehicle-safety/tires"){
-    const a=el("a","NHTSA tire safety");a.href=source;a.target="_blank";a.rel="noopener noreferrer";node.append(document.createTextNode(" "),a);
+  const node = el("article", undefined, user ? "bubble user" : "bubble assistant");
+  node.dir = "auto";
+  node.setAttribute("aria-label", user ? "You" : "Mech AI");
+  if (user) node.append(el("p", text, "bubble-content"));
+  else {
+    const sources = sourceMapFor(result);
+    const allowed = new Set((Array.isArray(result?.citations) ? result.citations : [])
+      .filter(id => typeof id === "string" && sources.has(id)));
+    node.append(replyContent(text, sources, allowed));
+    renderSources(node, sources, allowed);
+    for (const notice of (Array.isArray(result?.notices) ? result.notices : []).slice(0, 4)) {
+      if (typeof notice === "string" && notice.trim()) node.append(el("p", notice.slice(0, 600), "message-notice"));
+    }
   }
   $("history").append(node);
-  if(nearBottom||user)feed.scrollTop=feed.scrollHeight;
+  scrollFeed(user);
+  return node;
 }
-async function request(path,payload,timeout=8000){
-  const response=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),cache:"no-store",signal:AbortSignal.timeout(timeout)});
-  const result=await response.json();
-  if(!response.ok)throw new Error(result.error||"Request failed.");
-  return result;
+function pendingBubble() {
+  const node = el("article", undefined, "bubble assistant pending");
+  node.setAttribute("role", "status");
+  node.setAttribute("aria-label", "Mech AI is thinking");
+  node.append(el("span", "Working on your question…", "thinking-indicator"));
+  $("history").append(node);
+  scrollFeed();
+  return node;
 }
-function fields(target,values){
+function fields(target, values) {
   target.replaceChildren();
-  Object.entries(values).forEach(([key,value])=>target.append(el("dt",label(key)),el("dd",value===null?"Unknown":String(value))));
+  Object.entries(values).forEach(([key, value]) => target.append(
+    el("dt", label(key)), el("dd", value === null ? "Unknown" : String(value))));
 }
-function urgentBanner(){
-  const urgent=hazardPending||state?.urgent;
-  const banner=$("urgent-banner");
-  banner.hidden=!urgent;
-  if(urgent)banner.textContent=state?.urgent?"Urgent vehicle indicator reported. Do not continue the journey. Seek qualified assistance, or emergency services if there is immediate danger.":"Urgent report pending. Do not continue the journey. Seek assistance; do not wait for the assistant.";
+function setSafetyVisibility() {
+  $("hazard-form").hidden = !safetyExpanded;
+  $("safety-toggle").setAttribute("aria-expanded", String(safetyExpanded));
 }
-function syncControls(){
-  const locked=busy||chatBusy||uncertain||hazardPending||!state||state.urgent;
-  $("answer-form").querySelectorAll("input,button").forEach(n=>n.disabled=locked);
-  $("choices").querySelectorAll("button").forEach(n=>n.disabled=locked);
-  $("proposals").querySelectorAll("button").forEach(n=>n.disabled=locked);
-  $("resume").disabled=locked;$("reset").disabled=locked;
-  const engaged=diagnosticActive||uncertain||!!$("history").querySelector(".bubble");
-  $("case-tools").hidden=!engaged;$("resume").hidden=!diagnosticActive;$("refresh").hidden=!uncertain;
-  dialog.classList.toggle("has-diagnostics",diagnosticActive);dialog.classList.toggle("welcome-state",!engaged);
+function urgentBanner() {
+  const urgent = hazardPending || state?.urgent;
+  const text = hazardPending && !state?.urgent ?
+    "Urgent report pending. Do not continue the journey. Seek assistance; do not wait for the assistant." :
+    "Urgent vehicle indicator reported. Do not continue the journey. Seek qualified assistance, or emergency services if there is immediate danger. You can still ask for help here.";
+  for (const id of ["urgent-banner", "chat-urgent"]) {
+    $(id).hidden = !urgent;
+    $(id).textContent = urgent ? text : "";
+  }
+}
+function syncControls() {
+  const locked = busy || !!activeRequest || uncertain || hazardPending || !state || state.urgent;
+  $("answer-form").querySelectorAll("input,button").forEach(n => {n.disabled = locked;});
+  $("choices").querySelectorAll("button").forEach(n => {n.disabled = locked;});
+  $("proposals").querySelectorAll("button").forEach(n => {n.disabled = locked;});
+  $("resume").disabled = locked;
+  const engaged = diagnosticActive || !!$("history").querySelector(".bubble") || !!state?.urgent;
+  $("reset").hidden = !engaged;
+  $("reset").disabled = busy || cancelPending;
+  $("chat-options").hidden = !engaged;
+  $("refresh").hidden = !uncertain;
+  $("refresh").disabled = busy || !!activeRequest || !state;
+  $("start-diagnostics").disabled = busy || !!activeRequest || !state;
+  dialog.classList.toggle("welcome-state", !engaged);
   setSafetyVisibility();
-  $("message-form").querySelector("button").disabled=locked;
-  $("refresh").disabled=busy||chatBusy||!state;
-  $("hazard-form").querySelectorAll("select,button").forEach(n=>n.disabled=!state||state.urgent||queuedHazard!==null);
-  $("message-status").textContent=chatBusy?"Mech AI is responding…":diagnosticActive&&state?.question&&!state.question.options.length?"Type Answer: … to confirm text · Enter to send":"Enter to send · Shift+Enter for a new line";
+  // Urgency restricts dangerous advice on the server, never the user's ability to ask for help.
+  $("send-message").disabled = busy || !!activeRequest || cancelPending || !state || !$("message").value.trim();
+  $("stop-response").hidden = !activeRequest;
+  $("stop-response").disabled = cancelPending;
+  $("retry-message").hidden = !((previousAttempt || (!state && $("chat-error").textContent)) && !activeRequest);
+  $("retry-message").disabled = busy || cancelPending;
+  $("retry-message").textContent = state ? "Retry message" : "Retry connection";
+  $("hazard-form").querySelectorAll("select,button").forEach(n => {
+    n.disabled = !state || !!state.urgent || queuedHazard !== null;
+  });
+  $("message-status").textContent = cancelPending ? "Stopping response…" :
+    activeRequest ? "Mech AI is thinking · you can keep typing" :
+    "Enter to send · Shift+Enter for a new line";
   urgentBanner();
 }
-function renderProposals(q){
-  const panel=$("proposals");panel.replaceChildren();
-  if(!diagnosticActive||state.urgent){panel.hidden=true;return;}
-  const candidates=[...proposals.values()].filter(p=>
-    (q&&p.key===q.id&&p.value.length<=q.limit&&(!q.options.length||q.options.includes(p.value)))||
-    (p.correction&&Object.hasOwn(state.answers,p.key)&&state.answers[p.key]!==p.value));
-  const remaining=[...proposals.values()].filter(p=>!Object.hasOwn(state.answers,p.key));
-  panel.hidden=!candidates.length&&!remaining.length;
-  if(panel.hidden)return;
-  panel.append(el("p","Suggested from your message — confirm before use","fine"));
-  for(const p of candidates){
-    const kind=p.correction&&Object.hasOwn(state.answers,p.key)?"correct":"answer";
-    const line=add(el("div",undefined,"proposal-row"),el("span",label(p.key)+": "+label(p.value)),button(kind==="correct"?"Confirm correction":"Use this answer",()=>action(kind,p.key,p.value),"soft-button"));
-    line.append(el("small","From: "+p.quote,"fine"));panel.append(line);
+function renderProposals(q) {
+  const panel = $("proposals");
+  panel.replaceChildren();
+  if (!diagnosticActive || !state || state.urgent) {panel.hidden = true;return;}
+  const candidates = [...proposals.values()].filter(p =>
+    (q && p.key === q.id && p.value.length <= q.limit && (!q.options.length || q.options.includes(p.value))) ||
+    (p.correction && Object.hasOwn(state.answers, p.key) && state.answers[p.key] !== p.value));
+  panel.hidden = !candidates.length;
+  if (panel.hidden) return;
+  panel.append(el("p", "Details from your message — confirm before adding them to the guided check.", "fine"));
+  for (const p of candidates) {
+    const kind = p.correction && Object.hasOwn(state.answers, p.key) ? "correct" : "answer";
+    const line = add(el("div", undefined, "proposal-row"),
+      el("span", label(p.key) + ": " + label(p.value)),
+      button(kind === "correct" ? "Confirm correction" : "Use this answer", () => action(kind, p.key, p.value), "soft-button"));
+    line.append(el("small", "From: " + p.quote, "fine"));
+    panel.append(line);
   }
-  if(!candidates.length&&remaining.length)panel.append(el("p",remaining.length+" suggested details will be offered when relevant after safety screening.","fine"));
-  panel.append(button("Clear suggestions",()=>{proposals.clear();renderProposals(q);syncControls();},"text-button"));
 }
-function renderState(){
-  if(!state)return;
-  const q=state.question;
-  if(state.urgent)diagnosticActive=true;
-  $("question").hidden=!diagnosticActive;
-  $("question").textContent=q?q.prompt:state.message;
-  $("question").dataset.questionId=q&&diagnosticActive?q.id:"";
-  if(!q&&state.possible_areas.length){
-    $("question").append(el("h3","Possible inspection areas","advisory-title"));
-    const areas=el("ul",undefined,"advisory-list");areas.append(...state.possible_areas.map(area=>el("li",area)));$("question").append(areas);
-  }
+function renderState() {
+  if (!state) {syncControls();return;}
+  const q = state.question;
+  $("guided-check").hidden = !diagnosticActive;
+  $("start-diagnostics").textContent = diagnosticActive ? "Hide guided check" : "Start guided check";
+  $("start-diagnostics").setAttribute("aria-expanded", String(diagnosticActive));
+  $("question").hidden = !diagnosticActive;
+  $("question").textContent = q ? q.prompt : state.message;
+  $("question").dataset.questionId = q && diagnosticActive ? q.id : "";
   $("choices").replaceChildren();
-  $("answer-form").hidden=!diagnosticActive||!q||q.options.length>0;
-  if(q&&diagnosticActive){
-    if(q.options.length){
-      q.options.forEach(value=>{const b=button(label(value),()=>action("answer",q.id,value));$("choices").append(b);});
-    }else{
-      $("answer").maxLength=q.limit;
-      if(answerKey!==q.id)$("answer").value=vehicleDraft[q.id]||"";
+  $("answer-form").hidden = !diagnosticActive || !q || q.options.length > 0 || state.urgent;
+  if (q && diagnosticActive && !state.urgent) {
+    if (q.options.length) q.options.forEach(value => $("choices").append(button(label(value), () => action("answer", q.id, value))));
+    else {
+      $("answer").maxLength = q.limit;
+      if (answerKey !== q.id) $("answer").value = vehicleDraft[q.id] || "";
     }
   }
-  answerKey=diagnosticActive?(q?.id||""):"";
-  fields($("context"),Object.fromEntries(Object.entries(state.answers).filter(([key])=>["make","model","model_year","market","powertrain","engine","transmission","mileage","description","category"].includes(key))));
-  $("areas").replaceChildren(...state.possible_areas.map(area=>el("li",area)));
-  $("result-note").textContent=state.message||"No advisory yet. Ask a question or start a structured investigation.";
-  $("evidence-count").textContent="("+state.evidence.length+")";
-  fields($("evidence"),Object.fromEntries(state.evidence.map(item=>[item.key.replace(/^interview\./,""),item.validity==="unknown"?"Unknown · user report":item.value+" · user report"])));
-  if(state.urgent)$("chat-error").textContent=state.message;
-  renderProposals(q);syncControls();
-}
-function dismissCompact(returnFocus=true){
-  if(!dialog.open)return;
-  restoreFocus=returnFocus;dialog.close();
-}
-async function openChat(event){
-  if(!dialog.open){
-    opener=event?.currentTarget||document.activeElement;
-    restoreFocus=false;dialog.show();$("message").focus();
+  answerKey = diagnosticActive ? (q?.id || "") : "";
+  const context = Object.fromEntries(Object.entries(vehicleDraft).filter(([, value]) => value).map(([key, value]) => [key + " (garage report)", value]));
+  for (const [key, value] of Object.entries(state.answers || {})) {
+    if (["make", "model", "model_year", "market", "powertrain", "engine", "transmission", "mileage", "description", "category"].includes(key)) context[key] = value;
   }
-  if(state){renderState();return;}
-  if(busy)return;
-  busy=true;$("chat-error").textContent="";syncControls();
-  try{
-    state=await request("/api/session",{});
-    modelConfigured=state.model_configured===true;
-    $("assistant-mode").textContent=modelConfigured?"Local model configured · unverified":"Offline · language model not connected";
-    renderState();
-  }catch(error){$("chat-error").textContent="Could not start a local case. "+error.message+" Minimize and reopen to retry.";}
-  finally{busy=false;syncControls();}
+  fields($("context"), Object.keys(context).length ? context : {"vehicle details": "No vehicle selected yet"});
+  $("areas").replaceChildren(...(state.possible_areas || []).map(area => el("li", area)));
+  $("result-note").textContent = state.message || "No advisory yet.";
+  $("evidence-count").textContent = "(" + (state.evidence || []).length + ")";
+  fields($("evidence"), Object.fromEntries((state.evidence || []).map(item => [
+    item.key.replace(/^interview\./, ""), item.validity === "unknown" ? "Unknown · user report" : item.value + " · user report"
+  ])));
+  renderProposals(q);
+  syncControls();
 }
-function currentComponent(){
-  const path=location.pathname==="/diagnostics"?lastPage.split("?")[0]:location.pathname;
-  const id=path.startsWith("/parts/")?path.slice(7):"";
-  return productMap?.has(id)?id:"";
+function currentComponent() {
+  const id = location.pathname.startsWith("/parts/") ? location.pathname.slice(7) : "";
+  return productMap?.has(id) ? id : "";
 }
-async function sendMessage(){
-  const input=$("message"),text=input.value.trim();
-  if(!text||!state||busy||chatBusy||uncertain||hazardPending||state.urgent)return;
-  const q=state.question,normalized=text.toLowerCase().replace(/[.!?]+$/,"").trim();
-  if(diagnosticActive&&q?.options.length){
-    let choice=q.options.find(value=>value===normalized||label(value)===normalized);
-    if(!choice&&q.options.includes("unknown")&&["not sure","i don't know","i dont know","unsure"].includes(normalized))choice="unknown";
-    if(choice){input.value="";await action("answer",q.id,choice);return;}
+function requestId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  return [...crypto.getRandomValues(new Uint8Array(16))].map(value => value.toString(16).padStart(2, "0")).join("");
+}
+function chatPayload(text, id) {
+  return {
+    session: state.session, revision: state.revision, generation: state.generation,
+    request_id: id, text, component: currentComponent(), active: diagnosticActive,
+    vehicle: {...vehicleDraft}
+  };
+}
+function validateChatResponse(result, attempt) {
+  if (!result || typeof result.reply !== "string" || !result.state ||
+      result.request_id !== attempt.id || result.state.session !== attempt.payload.session ||
+      result.state.generation !== attempt.payload.generation) throw new Error("The response could not be matched to this conversation. Please retry.");
+}
+async function sendMessage(retry = null) {
+  if (busy || activeRequest || cancelPending) return;
+  if (!state && !await ensureSession()) return;
+  if (uncertain) {await action("read");if (uncertain) return;}
+  const input = $("message"), text = retry ? retry.text : input.value.trim();
+  if (!text || text.length > 2000) return;
+  if (!retry && diagnosticActive && state.question?.options?.length && !state.urgent) {
+    const normalized = text.toLowerCase().replace(/[.!?]+$/, "").trim();
+    let choice = state.question.options.find(value => value === normalized || label(value) === normalized);
+    if (!choice && state.question.options.includes("unknown") && ["not sure", "i don't know", "i dont know", "unsure"].includes(normalized)) choice = "unknown";
+    if (choice) {input.value = "";sizeComposer();await action("answer", state.question.id, choice);return;}
   }
-  if(diagnosticActive&&q&&!q.options.length&&/^answer:\s*\S/i.test(text)){
-    const value=text.slice(text.indexOf(":")+1).trim();
-    if(value.length>q.limit){$("chat-error").textContent="Answer is too long for this question.";return;}
-    input.value="";await action("answer",q.id,value);return;
-  }
-  const sentState=state;
-  chatBusy=true;input.value="";$("chat-error").textContent="";bubble(text,true);syncControls();
-  try{
-    const result=await request("/api/chat",{session:sentState.session,revision:sentState.revision,text,component:currentComponent(),active:diagnosticActive},75000);
-    if(state.session!==sentState.session||state.revision>result.state.revision||(state.urgent&&!result.state.urgent)||(hazardPending&&!result.state.urgent))return;
-    state=result.state;
-    if(state.urgent)hazardPending=false;
-    if(["diagnostic","correction","safety"].includes(result.intent))diagnosticActive=true;
-    if(result.intent==="safety")proposals.clear();
-    if(result.intent==="diagnostic"||result.intent==="correction"){
-      for(const p of result.facts)proposals.set(p.key,{...p,correction:result.intent==="correction"});
+  const canReuse = retry?.reuseId && retry.payload.session === state.session &&
+    retry.payload.generation === state.generation && retry.payload.revision === state.revision;
+  const id = canReuse ? retry.id : requestId();
+  const payload = canReuse ? retry.payload : chatPayload(text, id);
+  if (retry && !canReuse) {payload.component = retry.payload.component;payload.vehicle = {...retry.payload.vehicle};}
+  const attempt = {
+    id, text, payload, version: conversationVersion, controller: new AbortController(),
+    userNode: retry?.userNode?.isConnected ? retry.userNode : null,
+    pendingNode: null, cancelled: false, reuseId: false
+  };
+  if (!retry) input.value = "";
+  else if (input.value.trim() === text) input.value = "";
+  sizeComposer();
+  setError();
+  previousAttempt = null;
+  if (!attempt.userNode) attempt.userNode = bubble(text, true);
+  attempt.userNode.classList.remove("message-failed", "message-stopped");
+  attempt.userNode.querySelector(".message-delivery")?.remove();
+  attempt.pendingNode = pendingBubble();
+  activeRequest = attempt;
+  syncControls();
+  try {
+    const result = await request("/api/chat", payload, 95000, attempt.controller.signal);
+    if (activeRequest !== attempt || attempt.cancelled || attempt.version !== conversationVersion ||
+        state?.session !== payload.session || state?.generation !== payload.generation) return;
+    validateChatResponse(result, attempt);
+    if (state.revision > result.state.revision || (state.urgent && !result.state.urgent) || (hazardPending && !result.state.urgent)) return;
+    state = result.state;
+    if (state.urgent) hazardPending = false;
+    if (result.intent === "safety") proposals.clear();
+    if (diagnosticActive && ["diagnostic", "correction"].includes(result.intent)) {
+      for (const p of Array.isArray(result.facts) ? result.facts : []) {
+        if (p && typeof p.key === "string" && typeof p.value === "string" && typeof p.quote === "string") {
+          proposals.set(p.key, {...p, correction: result.intent === "correction"});
+        }
+      }
     }
-    const mode=result.mode==="local_model"?"Local model · unverified general explanations":result.mode==="model_unavailable"?"Local model unavailable":result.mode==="safety"?"Safety stop · deterministic engine":"Offline · limited knowledge";
-    $("assistant-mode").textContent=mode;bubble(result.reply,false,result.source);
-    if(result.mode==="model_unavailable"&&!input.value)input.value=text;
+    attempt.pendingNode.remove();
+    $("assistant-mode").textContent = responseStatus(result);
+    bubble(result.reply, false, result);
+    if (["model_unavailable", "cancelled"].includes(result.mode)) {
+      previousAttempt = attempt;
+      if (!input.value) input.value = text;
+    }
     renderState();
-  }catch(error){
-    uncertain=true;if(!input.value)input.value=text;
-    $("chat-error").textContent="Message not confirmed. Refresh the case before retrying. If there is a hazard, use the urgent report control. "+error.message;
-  }finally{chatBusy=false;syncControls();}
-}
-async function action(kind,key="",value=""){
-  if(!state)return;
-  if(busy&&kind==="hazard"){
-    queuedHazard=key;hazardPending=true;
-    $("chat-error").textContent="Urgent indicator reported. Do not continue the journey. Seek assistance. The report will be sent when the current request ends.";
-    syncControls();return;
-  }
-  if(busy||(chatBusy&&kind!=="hazard"))return;
-  if(kind==="hazard"){
-    hazardPending=true;
-    $("chat-error").textContent="Potentially serious hazard reported. Do not continue the journey. Seek qualified assistance or emergency services if in immediate danger.";
-  }else if(kind!=="read"&&(uncertain||hazardPending||state.urgent))return;
-  busy=true;syncControls();if(!hazardPending)$("chat-error").textContent="";
-  const previous=state;
-  try{
-    const updated=await request("/api/action",{session:state.session,revision:state.revision,kind,question_id:key,value});
-    if(state.session!==updated.session||state.revision>updated.revision)return;
-    state=updated;uncertain=false;if(state.urgent)hazardPending=false;
-    if(kind==="reset"){
-      showWelcome();$("message").value="";proposals.clear();diagnosticActive=false;answerKey="";safetyExpanded=false;
-      $("assistant-mode").textContent=modelConfigured?"Local model configured · unverified":"Offline · language model not connected";
-    }else if(kind==="answer"){
-      diagnosticActive=true;proposals.delete(key);
-      if(previous.question)bubble(previous.question.prompt);
-      bubble(previous.question?.options.length?label(value):value,true);
-    }else if(kind==="correct"){
-      proposals.clear();diagnosticActive=true;bubble("Correction confirmed: "+label(key)+" = "+value,true);
-    }else if(kind==="resume"){diagnosticActive=true;proposals.clear();bubble("Rechecking parking and reported safety indicators.");}
-    else if(kind==="hazard"){diagnosticActive=true;proposals.clear();bubble("Urgent indicator reported: "+label(key),true);}
-    else if(kind==="read"&&updated.revision!==previous.revision){proposals.clear();bubble("Refreshed the active case. Current evidence reflects the server state.");}
-    if(!hazardPending&&!state.urgent)$("chat-error").textContent="";
-    if(hazardPending)$("chat-error").textContent="Urgent report not confirmed by server. Do not continue; retry the urgent report and seek assistance.";
-    renderState();
-  }catch(error){
-    uncertain=true;
-    $("chat-error").textContent=(hazardPending?"Urgent report not confirmed. Do not continue the journey. Seek assistance. ":"Action not confirmed. Refresh the case before proceeding. ")+error.message;
-  }finally{
-    busy=false;const pending=queuedHazard;queuedHazard=null;syncControls();
-    if(pending&&!state.urgent)action("hazard",pending,"present");
+  } catch (error) {
+    if (activeRequest !== attempt || attempt.cancelled || attempt.version !== conversationVersion) return;
+    attempt.pendingNode.remove();
+    attempt.reuseId = !error.status || error.status >= 500;
+    attempt.userNode.classList.add("message-failed");
+    attempt.userNode.append(el("small", "Response not received", "message-delivery"));
+    previousAttempt = attempt;
+    if (!input.value) input.value = text;
+    setError(error.name === "TimeoutError" ? "The response took too long. Your message is saved; try it again." :
+      "Could not complete this response. " + error.message);
+    if (error.status === 409) uncertain = true;
+  } finally {
+    attempt.pendingNode?.remove();
+    if (activeRequest === attempt) activeRequest = null;
+    if (attempt.version === conversationVersion) {sizeComposer();syncControls();}
   }
 }
-document.querySelectorAll("[data-chat]").forEach(b=>b.addEventListener("click",openChat));
-$("close-chat").addEventListener("click",()=>{if(location.pathname==="/diagnostics")navigate(lastPage);else dismissCompact();});
-dialog.addEventListener("close",()=>{if(!dialog.open&&restoreFocus&&opener?.isConnected&&location.pathname!=="/diagnostics")opener.focus();restoreFocus=false;});
-document.addEventListener("pointerdown",event=>{
-  if(dialog.open&&location.pathname!=="/diagnostics"&&!event.composedPath().includes(dialog)&&!event.target.closest?.("[data-chat]"))dismissCompact(false);
-},true);
-document.addEventListener("keydown",event=>{
-  if(event.key==="Escape"&&dialog.open&&location.pathname!=="/diagnostics"){event.preventDefault();dismissCompact();}
+async function stopResponse(quiet = false) {
+  const attempt = activeRequest;
+  if (!attempt) return;
+  activeRequest = null;
+  attempt.cancelled = true;
+  attempt.reuseId = false;
+  attempt.controller.abort();
+  attempt.pendingNode?.remove();
+  attempt.userNode.classList.add("message-stopped");
+  attempt.userNode.querySelector(".message-delivery")?.remove();
+  attempt.userNode.append(el("small", "Response stopped", "message-delivery"));
+  if (!quiet) {
+    previousAttempt = attempt;
+    if (!$("message").value) $("message").value = attempt.text;
+  }
+  cancelPending = true;
+  syncControls();
+  try {
+    await request("/api/chat/cancel", {session: attempt.payload.session, request_id: attempt.id});
+  } catch {
+    if (!quiet && attempt.version === conversationVersion) setError("Stopped displaying the response. The connection did not confirm cancellation; a new message will replace it.");
+  } finally {
+    cancelPending = false;
+    sizeComposer();
+    syncControls();
+  }
+}
+async function newConversation() {
+  if (busy || cancelPending) return;
+  busy = true;
+  syncControls();
+  await stopResponse(true);
+  const oldSession = state?.session;
+  const version = ++conversationVersion;
+  previousAttempt = null;
+  syncControls();
+  try {
+    let result;
+    try {result = await request("/api/session", oldSession ? {previous_session: oldSession} : {});}
+    catch (error) {
+      if (!oldSession || error.status !== 404) throw error;
+      result = await request("/api/session", {});
+    }
+    if (version !== conversationVersion) return;
+    state = result;
+    applyCapabilities(result);
+    uncertain = false;
+    hazardPending = queuedHazard !== null;
+    diagnosticActive = false;
+    safetyExpanded = false;
+    answerKey = "";
+    proposals.clear();
+    $("message").value = "";
+    $("chat-options").open = false;
+    showWelcome();
+    setError();
+    renderState();
+    focusComposer();
+  } catch (error) {
+    if (version === conversationVersion) setError("Could not start a new conversation. Your current messages are still here. " + error.message);
+  } finally {
+    busy = false;
+    const pending = queuedHazard;
+    queuedHazard = null;
+    sizeComposer();
+    syncControls();
+    if (pending && !state?.urgent) action("hazard", pending, "present");
+  }
+}
+async function action(kind, key = "", value = "") {
+  if (!state) return;
+  if (busy && kind === "hazard") {
+    queuedHazard = key;
+    hazardPending = true;
+    syncControls();
+    return;
+  }
+  if (busy || (activeRequest && kind !== "hazard")) return;
+  if (kind === "hazard") {
+    hazardPending = true;
+    if (activeRequest) stopResponse(true);
+  } else if (kind !== "read" && (uncertain || hazardPending || state.urgent)) return;
+  busy = true;
+  syncControls();
+  if (!hazardPending) setError();
+  const previous = state, version = conversationVersion;
+  try {
+    const updated = await request("/api/action", {session: state.session, revision: state.revision, kind, question_id: key, value});
+    if (version !== conversationVersion || state.session !== updated.session || state.revision > updated.revision) return;
+    state = updated;
+    uncertain = false;
+    if (state.urgent) hazardPending = false;
+    if (kind === "answer") {
+      proposals.delete(key);
+      bubble(previous.question?.options.length ? label(value) : value, true);
+    } else if (kind === "correct") {
+      proposals.clear();
+      bubble("Correction confirmed: " + label(key) + " = " + value, true);
+    } else if (kind === "resume") {
+      proposals.clear();
+    } else if (kind === "hazard") {
+      proposals.clear();
+      bubble("Urgent indicator reported: " + label(key), true);
+      bubble(updated.message || "Do not continue the journey. Seek appropriate assistance.");
+    }
+    if (hazardPending) setError("The urgent report has not been confirmed. Do not continue the journey; seek assistance.");
+    else setError();
+    renderState();
+  } catch (error) {
+    if (version !== conversationVersion) return;
+    uncertain = true;
+    setError((hazardPending ? "Urgent report not confirmed. Do not continue the journey. Seek assistance. " : "Could not update the guided check. ") + error.message);
+  } finally {
+    busy = false;
+    const pending = queuedHazard;
+    queuedHazard = null;
+    syncControls();
+    if (pending && !state?.urgent) action("hazard", pending, "present");
+  }
+}
+
+launcher.addEventListener("click", openChat);
+$("close-chat").addEventListener("click", () => closeChat());
+dialog.addEventListener("cancel", event => {event.preventDefault();closeChat();});
+dialog.addEventListener("close", () => {
+  if (!dialog.open && dialog.dataset.state !== "closed") {++modalVersion;finishModalClose();}
 });
-dialog.addEventListener("cancel",event=>{event.preventDefault();if(location.pathname!=="/diagnostics")dismissCompact();});
-$("expand").addEventListener("click",()=>{if(location.pathname==="/diagnostics"){navigate(lastPage);openChat();}else navigate("/diagnostics");});
-$("safety-toggle").addEventListener("click",()=>{if(diagnosticActive){$("hazard").focus();return;}safetyExpanded=!safetyExpanded;setSafetyVisibility();if(safetyExpanded)$("hazard").focus();});
-$("message-form").addEventListener("submit",event=>{event.preventDefault();sendMessage();});
-$("message").addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.isComposing){event.preventDefault();sendMessage();}});
-$("answer-form").addEventListener("submit",event=>{event.preventDefault();if(state?.question&&diagnosticActive)action("answer",state.question.id,$("answer").value);});
-$("unknown").addEventListener("click",()=>{if(state?.question&&diagnosticActive)action("answer",state.question.id,"unknown");});
-$("hazard-form").addEventListener("submit",event=>{event.preventDefault();action("hazard",$("hazard").value,"present");});
-$("refresh").addEventListener("click",()=>action("read"));
-$("resume").addEventListener("click",()=>action("resume"));
-$("reset").addEventListener("click",()=>{if(confirm("Discard this nonurgent conversation and start a fresh case?"))action("reset");});
-syncControls();boot();
+function outsideDialog(event) {
+  const rect = dialog.getBoundingClientRect();
+  return event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+}
+dialog.addEventListener("pointerdown", event => {backdropPressed = event.target === dialog && outsideDialog(event);});
+dialog.addEventListener("pointerup", event => {
+  if (backdropPressed && event.target === dialog && outsideDialog(event)) closeChat();
+  backdropPressed = false;
+});
+dialog.addEventListener("pointercancel", () => {backdropPressed = false;});
+dialog.addEventListener("keydown", event => {
+  if (event.key !== "Tab" || !dialog.open) return;
+  const focusable = [...dialog.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled),textarea:not(:disabled),select:not(:disabled),summary,[tabindex]:not([tabindex="-1"])')]
+    .filter(node => node.getClientRects().length && !node.closest("[hidden]") && getComputedStyle(node).visibility !== "hidden");
+  if (!focusable.length) {event.preventDefault();$("chat-title").focus();return;}
+  const first = focusable[0], last = focusable.at(-1), focused = document.activeElement;
+  if (event.shiftKey && (focused === first || !focusable.includes(focused))) {event.preventDefault();last.focus();}
+  else if (!event.shiftKey && (focused === last || !dialog.contains(focused))) {event.preventDefault();first.focus();}
+});
+reducedMotion.addEventListener("change", () => {if (reducedMotion.matches) cancelModalMotion();});
+window.visualViewport?.addEventListener("resize", updateViewport);
+window.visualViewport?.addEventListener("scroll", updateViewport);
+window.addEventListener("resize", updateViewport);
+$("chat-feed").addEventListener("scroll", () => {
+  if (!dialog.open) return;
+  const feed = $("chat-feed");
+  feedScroll = feed.scrollTop;
+  followFeed = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
+}, {passive: true});
+$("safety-toggle").addEventListener("click", () => {
+  safetyExpanded = !safetyExpanded;
+  setSafetyVisibility();
+  if (safetyExpanded) {$("hazard").focus({preventScroll: true});$("hazard-form").scrollIntoView({block: "nearest"});}
+});
+$("start-diagnostics").addEventListener("click", () => {
+  diagnosticActive = !diagnosticActive;
+  renderState();
+  if (diagnosticActive) $("guided-check").scrollIntoView({block: "nearest"});
+});
+$("chat-options").addEventListener("toggle", () => {if ($("chat-options").open) renderState();});
+$("message-form").addEventListener("submit", event => {event.preventDefault();sendMessage();});
+$("message").addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+    event.preventDefault();
+    sendMessage();
+  }
+});
+$("message").addEventListener("input", () => {sizeComposer();syncControls();});
+$("stop-response").addEventListener("click", () => stopResponse());
+$("retry-message").addEventListener("click", async () => {
+  if (!state) {await ensureSession();return;}
+  if (uncertain) await action("read");
+  if (previousAttempt) sendMessage(previousAttempt);
+});
+$("answer-form").addEventListener("submit", event => {
+  event.preventDefault();
+  if (state?.question && diagnosticActive) action("answer", state.question.id, $("answer").value);
+});
+$("unknown").addEventListener("click", () => {if (state?.question && diagnosticActive) action("answer", state.question.id, "unknown");});
+$("hazard-form").addEventListener("submit", event => {event.preventDefault();action("hazard", $("hazard").value, "present");});
+$("refresh").addEventListener("click", () => action("read"));
+$("resume").addEventListener("click", () => action("resume"));
+$("reset").addEventListener("click", newConversation);
+syncControls();
+boot();

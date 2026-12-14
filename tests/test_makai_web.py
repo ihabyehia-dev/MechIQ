@@ -72,6 +72,33 @@ class StoreTests(unittest.TestCase):
         self.action("resume")
         self.assertEqual(self.state["question"]["id"],"parked")
 
+    def test_new_conversation_replaces_capacity_and_retires_previous_token(self):
+        previous = self.state["session"]
+        for _ in range(40):
+            self.state = self.store.create({"previous_session": self.state["session"]})
+        self.assertEqual(len(self.store._cases), 1)
+        self.assertEqual(self.state["answers"], {})
+        self.assertEqual(self.state["generation"], 40)
+        with self.assertRaises(RequestError):
+            self.store.action({"session": previous, "revision": 0, "kind": "read",
+                               "question_id": "", "value": ""})
+
+    def test_new_conversation_keeps_unresolved_urgent_flags(self):
+        self.action("hazard", "braking_loss", "present")
+        next_state = self.store.create({"previous_session": self.state["session"]})
+        self.assertNotEqual(next_state["session"], self.state["session"])
+        self.assertTrue(next_state["urgent"])
+        self.assertEqual(next_state["answers"].get("braking_loss"), "present")
+        self.assertNotIn("make", next_state["answers"])
+
+    def test_new_conversation_rejects_unowned_or_malformed_tokens(self):
+        for payload in ({"previous_session": None}, {"previous_session": 4},
+                        {"previous_session": "short"}, {"previous_session": "a" * 48},
+                        {"previous_session": self.state["session"], "unexpected": True}):
+            with self.assertRaises(RequestError):
+                self.store.create(payload)
+        self.assertEqual(len(self.store._cases), 1)
+
     def test_event_capacity_reserves_urgent_report(self):
         self.action("answer","parked","yes")
         for _ in range(126):
@@ -156,6 +183,26 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(result["intent"], "safety")
         self.assertEqual(self.request("POST", "/api/chat", json.dumps(payload),
                                       {**headers, "Origin": "https://evil.example"})[0], 403)
+
+    def test_health_is_explicit_and_contains_no_credentials(self):
+        status, _, raw = self.request("GET", "/api/health")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(raw), {"model_configured": False,
+                                          "model_ready": False, "search_configured": False})
+        self.assertEqual(self.request("GET", "/api/health", headers={"Host": "attacker.example"})[0], 403)
+
+    def test_session_replacement_and_cancel_require_same_origin(self):
+        headers = {"Content-Type": "application/json", "Origin": "http://" + self.server.host}
+        _, _, raw = self.request("POST", "/api/session", "{}", headers)
+        previous = json.loads(raw)["session"]
+        status, _, raw = self.request("POST", "/api/session", json.dumps({"previous_session": previous}), headers)
+        self.assertEqual(status, 200)
+        current = json.loads(raw)
+        self.assertNotEqual(current["session"], previous)
+        self.assertFalse(current["search_configured"])
+        payload = json.dumps({"session": current["session"], "request_id": "synthetic-cancel-1"})
+        self.assertEqual(self.request("POST", "/api/chat/cancel", payload,
+                                     {**headers, "Origin": "https://attacker.example"})[0], 403)
 
     def test_api_same_origin_json_and_session(self):
         headers = {"Content-Type":"application/json","Origin":"http://"+self.server.host}

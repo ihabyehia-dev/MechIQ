@@ -1,132 +1,233 @@
-# MAKAI carbon marketplace and conversational Mech AI
+# MAKAI: conversational Mech AI and the black website
 
-MAKAI is the consumer platform; Mech AI is its automotive assistant; MechIQ
-remains the evidence and safety engine. This is a local research preview,
-not a production marketplace or validated diagnostic tool.
+MAKAI is the consumer interface, Mech AI is the automotive assistant, and MechIQ
+is the existing evidence and safety engine. This remains a loopback-only research
+preview. The UI, model connection, and optional web search have separate readiness
+states; a functioning website is not proof that an LLM or live search is connected.
 
-## Launch the website
+## Start the website on Windows
 
-From the repository root with Python 3.12+:
+Use Python 3.12 or newer. From the existing checkout in PowerShell:
 
-    python -m mechiq.makai_web --photos
+```powershell
+cd "$HOME\MAKINA"
+git pull --ff-only origin main
+python -m mechiq.makai_web --photos
+```
 
-The optional --photos flag downloads the existing 18 source-credited public
-photographs once. Later launches need only python -m mechiq.makai_web.
-The catalog has illustrative parts and no commercial inventory or verified
-fitment. The browser loads local assets. The server binds only 127.0.0.1;
-do not expose Python's development server to a network.
+Open **http://127.0.0.1:8765/** and keep PowerShell running. Stop the previous server
+with Ctrl+C before restarting. The `--photos` flag downloads the 18 credited
+photographs once; subsequent launches can omit it. The catalog is illustrative,
+with no commercial inventory or verified fitment.
 
-## Optional real local language model
+The website works without a model, but its offline component explanations and
+safety responses are deliberately limited. Connect a model for open-ended
+conversation. The header identifies offline or unavailable connections honestly.
 
-The default offline mode includes selected deterministic component definitions,
-a source-backed tire-pressure explanation, obvious unrelated-topic redirects
-and the complete existing structured interview. It is not a general LLM.
+## Connect a real local language model
 
-To enable open-ended model generation, install Ollama from
-https://ollama.com/download, quit any already running Ollama instance, and
-disable cloud features on the actual daemon before sending private text.
-See https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features .
+Install [Ollama](https://ollama.com/download). Quit an already running Ollama
+instance before starting the daemon with cloud features disabled. In a separate
+PowerShell window:
 
-For a Windows local development session, in a separate PowerShell window:
+```powershell
+$env:OLLAMA_NO_CLOUD = "1"
+ollama serve
+```
 
-    $env:OLLAMA_NO_CLOUD = "1"
-    ollama serve
+Verify its startup log reports cloud features disabled. Setting the variable in
+MAKAI alone cannot reconfigure an already running daemon.
 
-Verify the Ollama log says cloud disabled: true. In another window:
+In the MAKAI PowerShell window, first inspect installed models:
 
-    $env:OLLAMA_NO_CLOUD = "1"
-    ollama pull qwen2.5:7b
-    python -m mechiq.makai_web --model qwen2.5:7b
+```powershell
+$env:OLLAMA_NO_CLOUD = "1"
+ollama list
+```
 
-The first model pull is an explicit user action, approximately 4.7 GB for
-this model. A smaller qwen2.5:1.5b (about 986 MB) is an alternative for
-constrained hardware, with weaker reasoning. No model weights are distributed
-with MAKAI. Check the model license for your use. No paid API key is required.
-See https://ollama.com/library/qwen2.5 .
+Use an exact installed local model tag. For example, if `qwen2.5:7b` is not already
+installed and the computer has sufficient resources, explicitly download it:
 
-The app connects only to 127.0.0.1:11434, rejects cloud-tagged models, checks
-installed local GGUF metadata and never pulls a model automatically. A trusted
-local daemon with cloud disabled is required; loopback alone cannot prove
-that another process never forwards data. No provider is enabled by default. Set MAKAI_MODEL to an explicit installed local tag if you prefer not to repeat --model on every launch.
-The model integration is experimental and requires real-model evaluation.
+```powershell
+ollama pull qwen2.5:7b
+```
 
-## Conversation behavior and safety
+This is a substantial model download; MAKAI never downloads weights automatically.
+Model quality, speed, and memory requirements depend on the selected model and
+computer. See the model provider's [model information](https://ollama.com/library/qwen2.5).
+No model weights are distributed in this repository.
 
-- The composer accepts arbitrary text. A general question does not require
-  a diagnostic interview. The optional model classifies intent using a JSON
-  schema; obvious non-automotive requests receive a server-owned redirect.
-- The local model may generate unverified general educational explanations.
-  Domain classification and model output filtering are imperfect; they are
-  not a guarantee against prompt injection or inaccurate technical details.
-- Model-proposed facts include a verbatim quote from the newest user message.
-  They are unconfirmed suggestions. The user must confirm each relevant
-  answer or correction through the deterministic engine. Safety answers are
-  never inferred or filled by the model. The engine still validates values.
-- Explicit English urgent-indicator patterns are screened before model calls
-  and in structured answer/correction requests. This conservative text screen
-  is incomplete and can have false positives. Report hazards using the
-  explicit urgent indicator control. A model-detected possible hazard prompts
-  a fresh safety screen and never marks an absence. A confirmed urgent
-  indicator is latched; the app cannot clear it or certify roadworthiness.
-- A model has no tools, commands, file access, vehicle-control access or
-  ability to mark diagnostic facts confirmed. Model responses are rendered as
-  text. A concurrent urgent report invalidates a pending nonurgent result.
-- Compact Mech AI is nonmodal. Outside clicks and Escape minimize it without
-  destroying the active chat or unsent message. The /diagnostics route is
-  a persistent workspace; urgent alerts remain visible outside the panel.
-- The browser retains the visible conversation and drafts during internal
-  navigation. The server retains at most eight recent chat messages per case
-  for model context, plus existing structured evidence. Reloading loses access
-  to the active case; restarting clears server memory. New conversation clears
-  active chat context. No account, durable diagnostic records or cloud sync.
+Configure and start the application:
 
-## Visual system and navigation
+```powershell
+$env:MAKAI_MODEL = "qwen2.5:7b"
+python -m mechiq.makai_web
+```
 
-Carbon #111418, graphite #252B33, steel, off-white #F4F5F7 and racing orange #F97316 replace the previous raspberry design. Dark photographic sections contrast with light catalog pages. The uppercase wordmark and compact card geometry emphasize an industrial automotive identity. The homepage uses a large
-photographic campaign, compact performance and garage promotions, and
-scrollable product/category collections. Dedicated product cards separate
-the favorite control from comparison and detail navigation. The chat has a
-persistent multiline composer. A fresh chat shows one welcome statement and the composer, with no automatic questionnaire or suggestion cards. The Safety header control opens explicit reporting on request; relevant diagnostic messages activate the existing structured interview. A typed exact option, or `Answer: …` for an active free-text question, confirms the user’s own report. Vehicle preparation alone does not initiate a diagnostic interview. System fonts keep the preview dependency-free; a licensed custom
-font and expanded studio photography remain future design work.
+Alternatively pass `--model qwen2.5:7b`. The provider contacts only the trusted
+local Ollama daemon at `127.0.0.1:11434`, verifies the exact installed GGUF model,
+and rejects cloud-tagged models. The app's health check verifies availability,
+not the quality of generated answers or the privacy behavior of another process.
 
-The existing real URL routes, browser history, query strings, search,
-component pages, favorites, comparison, garage, performance, diagnostics
-and photo credits remain. The current photos are real credited examples,
-not exact advertised commercial products. No new photos or manufacturer
-specifications are fabricated. See catalog.json and /credits for provenance.
+## Enable real web search
 
-## References and engineering decisions
+The implemented search adapter uses the **Brave Search API**. It requires a valid
+search API key and the corresponding provider access. There is no Google scraping,
+no browser-visible key, and no assumption that a ChatGPT subscription supplies an
+application API credential.
 
-- Apple button guidance: https://developer.apple.com/design/human-interface-guidelines/buttons
-  informs the distinct primary/secondary action hierarchy, hit targets and
-  interaction states.
-- MDN nonmodal dialog: https://developer.mozilla.org/en-US/docs/Web/API/HTMLDialogElement/show
-  informs compact chat dismissal without a blocking backdrop.
-- Ollama chat and structured outputs:
-  https://docs.ollama.com/api/chat and https://docs.ollama.com/capabilities/structured-outputs
-  inform the optional provider and validated JSON boundary.
-- Ollama local configuration: https://docs.ollama.com/faq
-  informs explicit cloud disablement and loopback configuration.
-- OWASP prompt injection: https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html
-  informs independent safety controls, server-owned history, least privilege
-  and output validation. These mitigations do not eliminate injection risk.
-- NHTSA tire guidance: https://www.nhtsa.gov/vehicle-safety/tires
-  supports the narrow offline tire-pressure explanation.
+Obtain a key through the [official Brave Search API documentation](https://api-dashboard.search.brave.com/documentation/guides/authentication).
+Enter it locally without putting its value into shell history or source files:
 
-The owner’s carbon, steel and racing-orange directive guides the original composition. No competitor artwork or layout is copied. MDN dialog accessibility guidance (https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Roles/dialog_role) informs focus and explicit dismissal. Ollama structured-output documentation informs the validated nonstreaming response boundary; tokens are not streamed before validation. A missing hero photo is explicitly labeled and uses MAKAI’s original technical illustration instead. Full visual audit,
-additional authoritative knowledge sources, semantic evaluation, multiple
-vehicle persistence, fitment data and production architecture remain pending.
+```powershell
+$searchKey = Read-Host "Brave Search API key" -AsSecureString
+$env:BRAVE_API_KEY = [System.Net.NetworkCredential]::new("", $searchKey).Password
+Remove-Variable searchKey
+$env:MAKAI_SEARCH_PROVIDER = "brave"
+python -m mechiq.makai_web --check
+python -m mechiq.makai_web
+```
 
-## Verification
+The check probes local model availability and, when configured, performs one real
+Brave search for public NHTSA recall information. It prints readiness without
+printing the key. A successful check is not an automotive accuracy evaluation.
+If it reports the model is not ready, verify the daemon and installed model tag.
+A search authentication, quota, timeout, or no-results failure is reported honestly.
 
-Run python -m unittest discover -s tests -v. Unit tests use explicitly mocked
-model responses, including malformed responses, unconfirmed facts, unrelated
-intent, urgent reports and concurrent safety changes. The Chromium workflow
-runs the real website with the default offline assistant and takes screenshots
-of desktop and mobile pages. Actual local-model quality and latency require
-separate manual evaluation with installed weights. Passing CI does not
-establish visual quality or automotive diagnostic validity.
+`BRAVE_API_KEY` enables Brave by default unless `MAKAI_SEARCH_PROVIDER=off` or
+`--search off` explicitly disables it. Use this for entirely local operation:
 
-## V2 milestone boundaries
+```powershell
+python -m mechiq.makai_web --search off
+```
 
-This milestone replaces the color system and initial chat interaction, and improves conversational instructions and explicit local model configuration. No account system, commercial checkout, provider dispatch, BLATA request storage, or production database has been implemented in this milestone. Those require separately tested persistence, authorization, and service workflows. Real installed-model evaluation and a visual screenshot review remain necessary. The application remains loopback-only.
+`.env.example` lists supported settings for reference. The application reads
+process environment variables; it does not automatically load a `.env` file.
+
+### Search and privacy boundary
+
+- The application sends focused queries to `https://api.search.brave.com`; it does
+  not send the full conversation automatically. Relevant vehicle/market details
+  can be included. Obvious VINs, email addresses, labelled plates, and long phone-
+  like identifiers are removed. This is minimization, not a complete PII detector.
+- The adapter uses a fixed HTTPS host, fixed endpoint, strict response bounds,
+  short timeouts, and at most one retry for transient gateway failures. It never
+  follows redirects or fetches arbitrary model-provided URLs.
+- Results are **search snippets**, including additional excerpts when available.
+  They are not full pages read by MAKAI. Every displayed source labels that fact.
+  Exact specifications require sufficient applicable evidence; unavailable or
+  conflicting evidence must remain uncertain.
+- Source IDs and links originate from the backend. The model may cite only those
+  supplied IDs. Unknown citations are rejected. Sources are not instructions.
+- Credentials stay on the server. External requests occur only with configured
+  provider access. Use `--search off` to prohibit these search requests.
+- A search failure does not become a fabricated answer or a claim that current
+  facts were checked. General knowledge can still be explained with that limit.
+
+## Conversation behavior
+
+The assistant can generate normal educational, comparative, and symptom-related
+responses through the configured model. Ordinary questions no longer open a
+questionnaire or replace the answer with a diagnostic template. English, Arabic,
+Lebanese Arabic, and understandable Arabizi are requested in the model instructions;
+actual linguistic quality depends on the model and requires real-model evaluation.
+
+Conversation memory is bounded and isolated per session. Relevant user-reported
+vehicle context and corrections are retained independently of the latest short
+message window. Garage fields are user reports, not verified vehicle identity.
+The model cannot confirm diagnostic facts or execute actions. Optional guided
+checks remain behind deliberate conversation controls.
+
+Explicit current hazards receive immediate server-owned guidance. Quoted,
+historical, hypothetical, or negated statements receive contextual screening;
+this is conservative language handling, not a complete multilingual safety system.
+Latched urgent reports remain visible while safe follow-up questions are allowed.
+Starting a new conversation clears the transcript but preserves unresolved urgent
+flags; it never declares an earlier hazard absent. No answer certifies roadworthiness.
+
+Requests carry session, generation, and request IDs. Cancellation retires the
+response before it can enter history; retries avoid duplicate successful messages.
+Late answers cannot enter a replacement conversation. Buffered responses are
+validated before display; no fake character-by-character streaming is used.
+
+## Website and chat interaction
+
+The only visible AI launcher is **Ask MECH AI** in the corner. Navigation, homepage,
+product, and footer duplicates are removed. Saving a vehicle does not open chat.
+The old `/diagnostics` URL routes to the home page with the same canonical modal,
+not a separate AI workspace.
+
+The modal is centered and entirely opaque. Its backdrop blurs and dims the page.
+The panel enters over approximately 280 ms and exits over 200 ms, using transform
+animation without making its background transparent. Reduced-motion preferences
+are respected. Native modality, focus restoration, Escape, backdrop dismissal,
+scroll locking, and mobile visual-viewport sizing support keyboard and touch use.
+
+A new chat begins with one welcome statement and the composer. Closing and
+reopening preserves transcript, unsent draft, scroll position, and active requests.
+Internal page navigation retains this tab's state. Enter sends; Shift+Enter inserts
+a newline; IME composition is preserved. Stop, retry, and explicit new-conversation
+controls handle the request lifecycle.
+
+The site uses a consolidated black/charcoal/orange palette, dark native controls,
+readable text and focus states, and original photo colors. Source links are rendered
+from validated records; model HTML is displayed as text, never executed.
+
+## Configuration reference
+
+| Setting / option | Purpose |
+| --- | --- |
+| `MAKAI_MODEL` / `--model` | Exact installed local Ollama model tag |
+| `OLLAMA_NO_CLOUD=1` | Required local-model setting, also required on the actual daemon |
+| `BRAVE_API_KEY` | Server-side Brave Search API credential |
+| `MAKAI_SEARCH_PROVIDER` / `--search` | `brave` or `off` |
+| `--check` | Availability check; exits after probing configured services |
+| `--photos` | One-time public licensed photography download |
+| `--port` | Loopback port, default 8765 |
+
+`GET /api/health` returns model configuration/availability and whether search is
+configured. It does not expose secrets, and configuration alone is not successful
+live validation. The application binds to loopback and retains same-origin checks.
+Do not publish Python's development server to a network.
+
+## Verification and limits
+
+```sh
+python -m compileall -q mechiq tests browser_tests
+python -m unittest discover -s tests -v
+python -m browser_tests.makai_smoke
+```
+
+The browser suite requires the pinned Playwright dependency from the browser
+workflow, a Chromium installation, and the downloaded public photographs.
+`MAKAI_CHROMIUM_PATH` may point to a supplied compatible browser executable.
+Screenshots are written to `browser-results/` and are excluded from source control.
+
+Unit tests use synthetic model/search responses to exercise state, citations,
+privacy boundaries, errors, and cancellation. Browser transport fixtures are
+explicitly labelled synthetic; they verify rendering and lifecycle behavior.
+These tests do **not** establish real model quality or live search access.
+
+Before calling the connected assistant ready, use an installed model and valid
+search credential to test a multi-turn automotive conversation, a correction,
+a Lebanese Arabic follow-up, and a current question with supporting sources.
+Any unavailable model, credential, or network dependency must be reported as an
+unverified integration rather than a passed test.
+
+Server restart clears cases and conversation memory. Browser reload loses access
+to the active conversation. Accounts, commercial checkout, confirmed inventory,
+BLATA dispatch, and durable records are outside this upgrade. No automotive
+accuracy or production-readiness claim is made.
+
+## Primary implementation references
+
+- [Ollama chat API](https://docs.ollama.com/api/chat)
+- [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs)
+- [Ollama local/cloud configuration](https://docs.ollama.com/faq)
+- [Brave Search API](https://api-dashboard.search.brave.com/documentation/services/web-search)
+- [Brave authentication](https://api-dashboard.search.brave.com/documentation/guides/authentication)
+- [WAI modal dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)
+- [MDN native dialog](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog)
+- [Reduced motion](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion)
+- [Text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+- [Non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)
