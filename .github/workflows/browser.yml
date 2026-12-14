@@ -25,7 +25,7 @@ jobs:
       # A default-branch cache is reusable by PRs; never restore unrelated manifests.
       - name: Restore public photography cache
         id: photos-cache
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: .local/makai-photos
           key: makai-photos-v1-${{ runner.os }}-${{ hashFiles('mechiq/makai_assets/catalog.json') }}
@@ -33,7 +33,7 @@ jobs:
         run: python -m mechiq.makai_photos
       - name: Save complete public photography cache
         if: steps.photos-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: .local/makai-photos
           key: ${{ steps.photos-cache.outputs.cache-primary-key }}
