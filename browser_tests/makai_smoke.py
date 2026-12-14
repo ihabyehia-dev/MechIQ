@@ -20,7 +20,7 @@ def run():
                     errors = []
                     page.on("pageerror", lambda error: errors.append(str(error)))
                     page.goto("http://" + server.host + "/?utm_source=chatgpt.com")
-                    expect(page.locator("h1")).to_contain_text("BEYOND THE")
+                    expect(page.locator("h1")).to_contain_text("Driven by passion.")
                     expect(page.locator("#hero-banner img")).to_be_visible()
                     page.wait_for_function("document.querySelector('#hero-banner img').complete && document.querySelector('#hero-banner img').naturalWidth > 0")
                     # Verify that all installed public photographs decode in Chromium.
@@ -70,7 +70,7 @@ def run():
                     page.locator("#primary-nav").get_by_role("link", name="Performance", exact=True).click()
                     expect(page.locator("h1")).to_contain_text("PRECISION BEFORE")
                     page.screenshot(path=str(output / "desktop-performance.png"), full_page=True)
-                    page.get_by_role("link", name="My Garage", exact=True).first.click()
+                    page.locator("#primary-nav").get_by_role("link", name="My Garage", exact=True).click()
                     expect(page.locator("#garage-form")).to_be_visible()
                     page.screenshot(path=str(output / "desktop-garage.png"), full_page=True)
 
@@ -80,6 +80,23 @@ def run():
                     page.get_by_role("button", name="Use vehicle in Mech AI").click()
                     expect(page.locator("#chat")).to_be_visible()
                     page.screenshot(path=str(output / "desktop-chat.png"))
+
+                    page.locator("#message").fill("Unsent automotive question")
+                    page.locator("#global-query").click()
+                    expect(page.locator("#chat")).to_be_hidden()
+                    expect(page.locator("#global-query")).to_be_focused()
+                    page.locator("#launcher").click()
+                    expect(page.locator("#message")).to_have_value("Unsent automotive question")
+                    page.keyboard.press("Escape")
+                    expect(page.locator("#chat")).to_be_hidden()
+                    page.locator("#launcher").click()
+                    page.locator("#message").fill("Who won the football match?")
+                    page.get_by_role("button", name="Send message", exact=True).click()
+                    expect(page.locator("#history")).to_contain_text("dedicated automotive assistant")
+                    page.locator("#message").fill("What is a turbocharger?")
+                    page.locator("#message").press("Enter")
+                    expect(page.locator("#history")).to_contain_text("exhaust energy")
+                    expect(page.locator("#question")).to_contain_text("safely parked")
 
                     def question(key):
                         expect(page.locator("#question")).to_have_attribute("data-question-id", key)
@@ -93,9 +110,11 @@ def run():
                         if expected_draft is not None:
                             expect(page.locator("#answer")).to_have_value(expected_draft)
                         page.locator("#answer").fill(value)
-                        page.get_by_role("button", name="Send", exact=True).click()
+                        page.get_by_role("button", name="Confirm answer", exact=True).click()
 
-                    choose("parked","yes")
+                    question("parked")
+                    page.locator("#message").fill("yes")
+                    page.locator("#message").press("Enter")
                     for key in ("fire_or_smoke","braking_loss","steering_loss","critical_oil_pressure","overheating_warning"):
                         choose(key,"absent")
                     answer("make","Example","Example")
@@ -124,10 +143,14 @@ def run():
                     expect(page.locator("#chat")).to_be_hidden()
                     page.locator("#launcher").click()
                     expect(page.locator("#question")).to_contain_text("starting circuit")
-                    page.locator("#hazard").select_option("braking_loss")
-                    page.get_by_role("button", name="Report and stop").click()
+                    page.locator("#message").fill("My brakes don’t work")
+                    page.get_by_role("button", name="Send message", exact=True).click()
                     expect(page.locator("#question")).to_contain_text("Do not continue")
                     expect(page.locator("#reset")).to_be_disabled()
+                    page.locator("#close-chat").click()
+                    expect(page.locator("#urgent-banner")).to_be_visible()
+                    page.locator("#launcher").click()
+                    expect(page.locator("#question")).to_contain_text("Do not continue")
                     expect(page.locator("#resume")).to_be_disabled()
                     assert not errors, errors
 
@@ -145,6 +168,7 @@ def run():
                     assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth")
                     mobile.screenshot(path=str(output / "mobile-parts.png"), full_page=True)
                     mobile.locator("#launcher").click()
+                    mobile.get_by_role("button", name="Investigate a vehicle problem").click()
                     expect(mobile.locator("#question")).to_contain_text("safely parked")
                     mobile.locator("#expand").click()
                     expect(mobile.locator("#chat")).to_be_visible()
