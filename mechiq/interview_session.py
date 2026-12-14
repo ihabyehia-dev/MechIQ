@@ -10,7 +10,10 @@ from enum import Enum
 from mechiq.interview import InterviewStep, answer_question, next_step, update_safety
 from mechiq.safety import Presence, SafetyFlag
 
-_MAX_EVENTS = 128
+MAX_ORDINARY_EVENTS = 128
+# The ordinary history budget cannot consume space needed for any distinct
+# urgent report. Repeated reports do not consume this separate safety reserve.
+_MAX_EVENTS = MAX_ORDINARY_EVENTS + len(SafetyFlag)
 _SAFETY_IDS = frozenset(flag.value for flag in SafetyFlag)
 
 
@@ -82,9 +85,23 @@ class InterviewSession:
         if len(self.events) > _MAX_EVENTS:
             raise ValueError("Too many session events")
         state: dict[str, str] = {}
+        ordinary_events = 0
+        reported = set()
         for event in self.events:
             if not isinstance(event, InterviewEvent):
                 raise TypeError("Expected InterviewEvent")
+            first_hazard = (
+                event.kind in {EventKind.SAFETY, EventKind.ANSWER}
+                and event.question_id in _SAFETY_IDS
+                and event.value == Presence.PRESENT.value
+                and event.question_id not in reported
+            )
+            if first_hazard:
+                reported.add(event.question_id)
+            else:
+                ordinary_events += 1
+                if ordinary_events > MAX_ORDINARY_EVENTS:
+                    raise ValueError("Too many ordinary session events")
             state = _apply(state, event)
         return state
 
@@ -105,6 +122,8 @@ class InterviewSession:
     def report_safety(self, flag: SafetyFlag, presence: Presence) -> "InterviewSession":
         if not isinstance(flag, SafetyFlag) or not isinstance(presence, Presence):
             raise TypeError("Expected SafetyFlag and Presence")
+        if presence is Presence.PRESENT and self.answers.get(flag.value) == presence.value:
+            return self
         return InterviewSession(self.events + (InterviewEvent(EventKind.SAFETY, flag.value, presence.value),))
 
     def resume(self) -> "InterviewSession":

@@ -7,7 +7,7 @@
 <meta name="description" content="MAKAI automotive discovery and intelligent diagnostics.">
 <title>MAKAI | Beyond the machine</title>
 <link rel="stylesheet" href="/styles.css">
-<script src="/app.js" defer></script>
+<script src="/app.js" type="module"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -49,12 +49,15 @@
   <div id="chat-urgent" class="chat-urgent" role="alert" hidden></div>
   <div class="chat-feed" id="chat-feed" tabindex="0" aria-label="Conversation">
     <div id="history" class="history" role="log" aria-live="polite" aria-relevant="additions text"><p id="chat-welcome" class="chat-welcome">Hi, I’m MECH AI. Ask me anything about cars.</p></div>
+    <div id="session-recovery" class="session-recovery" role="status" hidden><p id="session-recovery-message"></p><button type="button" id="recover-session" class="outline" hidden>Recover safety context</button><button type="button" id="acknowledge-history-loss" class="outline" hidden>Continue with a new case and carry reported hazards</button><button type="button" id="retry-conversation" class="outline" hidden>Retry conversation change</button></div>
     <p id="chat-error" class="error" role="alert" hidden></p>
     <button type="button" id="retry-message" class="outline retry-message" hidden>Retry message</button>
+    <section id="safety-reports" class="safety-reports" hidden><h3>Reported safety indicators</h3><p class="fine">User reports remain unresolved. Recorded times show when the app received a report; the time of the vehicle event is unknown.</p><ul id="hazard-records"></ul></section>
     <form id="hazard-form" class="hazard" hidden><p class="safety-note" id="diagnostic-safety">Only report what you have already observed. If there is immediate danger, seek emergency assistance.</p><label for="hazard">Report an urgent vehicle indicator</label><select id="hazard"><option value="fire_or_smoke">Fire or smoke</option><option value="braking_loss">Loss of braking</option><option value="steering_loss">Loss of steering</option><option value="critical_oil_pressure">Critical oil-pressure warning</option><option value="overheating_warning">Overheating warning</option></select><button type="submit" class="danger">Report urgent indicator</button></form>
     <details id="chat-options" class="chat-options" hidden>
       <summary>Conversation options</summary>
       <p class="fine" id="chat-privacy">Your conversation stays in this tab and server memory. A configured online provider can receive the context needed for your request. Web sources may be incomplete; vehicle details are user reports.</p>
+      <p id="case-context-notice" class="fine" hidden></p>
       <div class="chat-context"><h3>Vehicle &amp; context</h3><dl id="context"></dl></div>
       <div class="case-tools" id="case-tools"><button type="button" id="start-diagnostics" class="outline" aria-expanded="false" aria-controls="guided-check">Start guided check</button><button type="button" id="refresh" class="text-button" hidden>Refresh case</button></div>
       <section id="guided-check" class="guided-check" aria-label="Optional guided vehicle check" hidden>

@@ -443,6 +443,15 @@ body.chat-open .launcher { visibility: hidden; }
 #chat-error:not(:empty) { margin: 14px 0 0; padding: 12px 14px; border: 1px solid #cb7784; border-radius: 10px; background: var(--danger-bg); }
 #chat-error:empty { margin: 0; }
 .retry-message { align-self: flex-start; margin-top: 10px; font-size: .82rem; }
+.session-recovery { flex: 0 0 auto; margin-block: 16px; padding: 14px; border: 1px solid var(--control-line); border-radius: 10px; background: var(--raised); color: var(--text); }
+.session-recovery p { margin: 0 0 12px; font-size: .86rem; line-height: 1.6; }
+.session-recovery button { min-height: 44px; max-width: 100%; white-space: normal; text-align: start; }
+.safety-reports { margin-top: 16px; padding: 14px; border: 1px solid var(--control-line); border-radius: 10px; background: var(--raised); }
+.safety-reports h3 { margin: 0 0 8px; font-size: .94rem; }
+.safety-reports ul { display: grid; gap: 12px; margin: 12px 0 0; padding-inline-start: 18px; }
+.hazard-record { font-size: .83rem; overflow-wrap: anywhere; }
+.hazard-record strong, .hazard-record span, .hazard-record small { display: block; }
+.hazard-record span { margin-block: 5px; color: var(--muted); }
 .message-form { flex: 0 0 auto; margin: 0; padding: 16px 24px 20px; border-top: 1px solid var(--line); background: var(--surface); }
 .message-form textarea { display: block; min-height: 58px; max-height: min(150px, calc(var(--chat-visible-height) * .25)); padding: 12px 14px; resize: none; border: 1px solid var(--control-line); border-radius: 12px; background: var(--raised); color: var(--text); font-size: 1rem; line-height: 1.5; }
 .message-form textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

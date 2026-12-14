@@ -60,7 +60,9 @@ class ConversationTests(unittest.TestCase):
                 "component": "", "active": False, **extra}
 
     def send(self, text, **extra):
-        return self.chat.message(self.payload(text, **extra))
+        result = self.chat.message(self.payload(text, **extra))
+        self.state = result["state"]
+        return result
 
     def context(self):
         return json.loads(self.model.messages[-1][-1]["content"])["context"]
@@ -116,7 +118,8 @@ class ConversationTests(unittest.TestCase):
         self.assertEqual(profile["model"], "Corolla")
         self.assertEqual(profile["model_year"], "2018")
         self.assertLessEqual(len(self.chat._history(self.state)), 40)
-        self.assertIn("My car is a 2015 Toyota Corolla", self.context()["remembered_user_statements"])
+        self.assertNotIn("My car is a 2015 Toyota Corolla", self.context()["remembered_user_statements"])
+        self.assertIn("Actually it is 2018", self.context()["remembered_user_statements"])
         self.assertEqual(self.context()["reported_answers"], {})
 
     def test_repeated_garage_draft_does_not_overwrite_newer_chat_correction(self):
