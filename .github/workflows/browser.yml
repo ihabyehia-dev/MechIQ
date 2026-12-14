@@ -39,7 +39,7 @@ jobs:
           key: ${{ steps.photos-cache.outputs.cache-primary-key }}
       - name: Run real browser smoke test
         run: python -m browser_tests.makai_smoke
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: makai-browser-results
