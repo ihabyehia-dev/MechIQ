@@ -11,10 +11,10 @@ An experimental, evidence-grounded automotive diagnostic agent. MechIQ aims to o
 ## Try the MAKAI local web preview
 
 ```sh
-python -m mechiq.makai_web
+python -m mechiq.makai_web --photos
 ```
 
-Open http://127.0.0.1:8765. This local-only research preview includes a demonstration component catalog and a structured Mech AI interview connected to the real engine. It does not use an LLM, sell parts, or establish vehicle roadworthiness. See [web preview documentation](docs/makai-web.md).
+Open http://127.0.0.1:8765. This local-only research preview includes a white, photo-led multi-page component catalog (optional one-time licensed photo download) and a structured Mech AI interview connected to the real engine. It does not use an LLM, sell parts, or establish vehicle roadworthiness. See [web preview documentation](docs/makai-web.md).
 
 ## Try the local interview
 

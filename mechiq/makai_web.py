@@ -5,15 +5,22 @@ import json
 from pathlib import Path
 
 from mechiq.makai_api import CaseStore, RequestError
+from mechiq.makai_photos import CATALOG, PHOTO_CACHE, PHOTOS, download_all, photo_bytes
 
 _ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/hero.svg": ("hero.svg", "image/svg+xml"),
+    "/catalog.json": ("catalog.json", "application/json; charset=utf-8"),
 }
 _ROOT = Path(__file__).with_name("makai_assets")
 _MAX_BODY = 16384
+_PAGES = frozenset({"/", "/parts", "/performance", "/garage", "/diagnostics",
+                    "/favorites", "/compare", "/search", "/about", "/credits"}
+                   | {"/parts/category/" + c["id"] for c in CATALOG["categories"]}
+                   | {"/parts/" + p["id"] for p in CATALOG["products"]})
+_PHOTO_ROUTES = {"/photos/" + key + ".jpg": key for key in PHOTOS}
 
 
 def _unique_pairs(pairs):
@@ -28,9 +35,10 @@ def _unique_pairs(pairs):
 class MakaiServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, port=8765):
+    def __init__(self, port=8765, photo_dir=PHOTO_CACHE):
         super().__init__(("127.0.0.1", port), Handler)
         self.store = CaseStore()
+        self.photo_dir = Path(photo_dir)
 
     @property
     def host(self):
@@ -78,9 +86,22 @@ class Handler(BaseHTTPRequestHandler):
         if not self._host_ok():
             self._json(403, {"error": "Use the printed loopback address."})
             return
-        asset = _ASSETS.get(self.path)
+        # Ignore search/tracking query strings for GET routing, not API writes.
+        # Match an explicit allowlist; never interpret a request as a filesystem path.
+        path = self.path.partition("?")[0]
+        if path in _PHOTO_ROUTES:
+            data = photo_bytes(self.server.photo_dir, _PHOTO_ROUTES[path])
+            if data is None:
+                self._json(404, {"error": "Photo not installed."})
+            else:
+                self._send(200, data, "image/jpeg")
+            return
+        if path in _PAGES:
+            self._send(200, (_ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
+            return
+        asset = _ASSETS.get(path)
         if asset is None:
-            self._json(404, {"error": "Not found."})
+            self._send(404, (_ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
             return
         filename, content_type = asset
         self._send(200, (_ROOT / filename).read_bytes(), content_type)
@@ -126,9 +147,14 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--photos", action="store_true", help="Download licensed public photos once before starting.")
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
         parser.error("Port must be between 0 and 65535.")
+    if args.photos:
+        failed = download_all()
+        if failed:
+            print("Some photos are unavailable. Retry --photos later: " + ", ".join(failed), flush=True)
     with MakaiServer(args.port) as server:
         print(f"MAKAI local research preview: http://{server.host}", flush=True)
         print("Do not deploy this development server or use while driving.", flush=True)

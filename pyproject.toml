@@ -14,4 +14,4 @@ dependencies = []
 include = ["mechiq*"]
 
 [tool.setuptools.package-data]
-mechiq = ["makai_assets/*.html", "makai_assets/*.css", "makai_assets/*.js", "makai_assets/*.svg"]
+mechiq = ["makai_assets/*.html", "makai_assets/*.css", "makai_assets/*.js", "makai_assets/*.svg", "makai_assets/*.json"]

@@ -1,33 +1,41 @@
-# MAKAI local web preview
+# MAKAI photographic multi-page local preview
 
-MAKAI is the customer-facing platform; Mech AI is its assistant; MechIQ remains the Python engine and repository. This is the first local web vertical slice, not a commercial release.
+MAKAI is the customer-facing automotive discovery platform, Mech AI is its structured assistant, and MechIQ remains the Python engine and repository. This is an educational research preview, not a commercial release.
 
-Run Python 3.12+ from the repository root:
+## Run locally
 
-    python -m mechiq.makai_web
+From the repository root with Python 3.12 or newer:
 
-Open http://127.0.0.1:8765 (the printed address). Stop with Ctrl+C. Use --port 0 to request a free local port. The existing CLI remains available.
+    python -m mechiq.makai_web --photos
 
-The catalog contains illustrative component types and text, not supplier inventory, verified compatibility or real prices. Search, category filters, in-tab favorites and component details are functional. The vehicle draft offers make/model/year for confirmation during the structured interview. The assistant talks to the existing Python engine over a same-origin JSON API. It offers structured questions, broad inspection areas and active evidence reports. Expand the dialog for the context and evidence panels. A report of an urgent indicator takes priority over other answers and is latched for the case. Free text is not interpreted; the urgent reporting control is explicit.
+The optional --photos flag downloads public licensed JPEG photographs once to .local/makai-photos. Subsequent runs can omit it. The separate command python -m mechiq.makai_photos installs or retries missing photos. No vehicle data or searches are sent to Wikimedia. Its servers receive ordinary connection metadata only during this explicit install. The browser loads local assets only. Missing photos are labeled rather than replaced with fake product imagery. The local HTTP server is not production grade. Never expose it to a network.
 
-Privacy: the application uses process-memory cases and in-tab draft/favorite state. Closing/reloading loses the tab's access token; restarting the local server clears cases. The server allows at most 32 cases, and limits event and request sizes. There is no account, external service, LLM, supplier database, upload, real vehicle connection or commercial checkout. No production deployment is supported. Python's development HTTP server is not production-grade; the fixed loopback bind and origin checks are a limited local boundary, not a multi-user security architecture.
+Open the exact printed loopback URL. Tracking/query parameters are accepted on GET routes. Ctrl+C stops the server.
 
-## Research register (initial tranche, 2026-12-14)
+## Navigation and functionality
 
-| Reference | Observed pattern | MAKAI decision |
-|---|---|---|
-| [RockAuto help](https://www.rockauto.com/help/?page=1) | Vehicle hierarchy and part discovery | Start with component search and a separate vehicle draft; don't invent fitment. |
-| [Tire Rack FAQ](https://www.tirerack.com/FAQ/index.jsp) | Fitment relies on known vehicle measurements | Unverified fitment is labeled, not assumed. |
-| [Bosch ESI[tronic]](https://www.boschaftermarket.com/me/en/equipment/ecu-diagnosis/esitronic/) | Guided troubleshooting and manufacturer data | Use the existing safe question engine; licensed manufacturer data is future work. |
-| [BlueDriver](https://us.bluedriver.com/) | Contextual scan reports and freeze-frame records | Display actual reported evidence; future read-only import must preserve provenance. |
-| [ChatGPT mobile guide](https://help.openai.com/en/articles/7885016-chatgpt-ios-app-faq%23.eps) | Separate conversation history and current session | Retain a transcript during the active tab; no persistent history yet. |
-| [MDN dialog](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog) | Native dialog, explicit dismissal and focus management | Use native dialogs, keyboard controls, and return focus. |
-| [Python HTTP server documentation](https://docs.python.org/3.12/library/http.server.html) | Standard library development server is not production-grade | Keep the first slice dependency-free and local; evaluate a hardened API framework before hosting. |
+- Distinct URL routes: /, /parts, /parts/category/{category}, /parts/{component}, /performance, /garage, /diagnostics, /favorites, /compare, /search, /about and /credits. Unknown paths return a real HTTP 404 and a friendly page.
+- White-led design with blue, orange, red, violet and green category accents, image-first cards, responsive navigation and manually controlled horizontal collections.
+- Fifteen component types across ten categories. Dedicated component detail pages, search, category filters and name sorting.
+- Favorites and comparison selections persist locally via browser storage; compare up to four types. Recently viewed items and one vehicle draft are in memory for this tab. No accounts or durable vehicle records.
+- Global search and client-side history support deep links and refresh. The existing Mech AI session survives internal navigation. Expanding opens the actual /diagnostics workspace; the case remains in server memory and a reload loses access to the current tab's case.
+- Existing safety screening, adaptive questions, urgent reporting, evidence and revision enforcement remain. Free text is recorded, not interpreted. No language model, validated diagnostic engine, confirmed component faults, live inventory, prices, verified fitment or checkout.
 
-These are product/documentation observations, not a full competitive visual audit. No competitor assets, data or code are copied. Hero artwork is original vector illustration. Brand availability remains unverified.
+## Photography and provenance
 
-## Verification and next steps
+The catalog.json manifest lists each of the 18 photographic sources, author, selected license, original file page, thumbnail size, alt text and usage identifier. The /credits page renders the same register, and image captions link to it. All images are illustrative; they are not exact products for sale. No manufacturer endorsement is implied. Wikimedia thumbnails may be resized and images are cropped for display. Share-alike licenses apply to any adapted photo, not the unrelated application code. Original photographs remain under their listed licenses.
 
-Run python -m unittest discover -s tests -v. Tests exercise real state transitions, evidence, stale revisions, urgent latching, event limits, static assets, request limits and origin checks. The separate browser workflow installs a pinned Playwright test dependency and runs a real Chromium desktop/mobile journey against the local server, generating screenshot artifacts. To run it locally, install playwright==1.66.0, run python -m playwright install chromium, and run python -m browser_tests.makai_smoke. The screenshots still need human visual review; do not interpret a smoke test as a complete accessibility or design audit.
+The install script retrieves only fixed manifest filenames from the Wikimedia media host, validates HTTPS redirects, size and JPEG signature, reuses local cached assets and does not run automatically unless requested. If rate-limited or offline, retry later. It does not guarantee source availability or image decoder integrity. Browser tests separately require a successfully decoded hero photograph. This is an initial set of available real photographs, not a complete studio photography catalog.
 
-Next: browser-based regression tests and visual QA; persistent local garage and case lifecycle with fresh safety checks; catalog expansion and supplier-data contracts; evidence-linked hypotheses; verified knowledge sources; optional model adapters; production architecture and security review.
+## Design research
+
+- Tire Rack (https://www.tirerack.com/): vehicle-first discovery and visual categories inform the dedicated catalog and garage entry points.
+- Wikimedia Commons source pages: actual component photographs and individually documented licensing, rather than fictional commercial inventory.
+- MDN dialog (https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog): native keyboard-accessible dialogs for the floating assistant, with a dedicated nonmodal diagnostics page.
+- Python http.server (https://docs.python.org/3.12/library/http.server.html): local-only, explicit route allowlist and same-origin API.
+
+The earlier competitive diagnostic research remains applicable. No competitor design or asset was copied. Further visual audit, browser accessibility verification, real supplier data, expanded photography, persistent garage, validated knowledge and LLM adapters remain future work. Brand availability is not verified.
+
+## Verification
+
+Run python -m unittest discover -s tests -v. The browser workflow installs public photo assets, runs Chromium desktop/mobile journeys including real routes, search, favorites, comparison, adaptive diagnostics and urgent escalation, and saves screenshots. A passing workflow is not a substitute for visual inspection; do not claim a screenshot was inspected unless it was actually viewed.
