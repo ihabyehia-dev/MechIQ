@@ -138,6 +138,23 @@ message window. Garage fields are user reports, not verified vehicle identity.
 The model cannot confirm diagnostic facts or execute actions. Optional guided
 checks remain behind deliberate conversation controls.
 
+Saving a different vehicle or explicitly clearing the garage invalidates obsolete
+non-safety interview and AI context. An untouched garage sends no update. Repeated
+unchanged garage selections cannot undo a confirmed guided correction. Every real
+change to reported vehicle fields advances the case revision.
+
+After a garage edit, ordinary guided controls wait for a message to apply the
+selected vehicle. An urgent report includes the pending vehicle selection in one
+atomic request, so it cannot silently attach to the previous vehicle. The urgent
+banner appears immediately while the request is pending.
+
+Once a case contains an unresolved urgent report, its known vehicle identity and
+configuration cannot be replaced or cleared. Missing details may be added without
+rewriting the vehicle context captured in earlier reports. Use a new browser tab
+for an independent vehicle case; saved multiple-vehicle case ownership remains
+planned. This prevents a second vehicle's hazard from being mistaken for a duplicate
+report about the first vehicle.
+
 Explicit current hazards receive immediate server-owned guidance. Quoted,
 historical, hypothetical, or negated statements receive contextual screening;
 this is conservative language handling, not a complete multilingual safety system.
@@ -149,6 +166,56 @@ Requests carry session, generation, and request IDs. Cancellation retires the
 response before it can enter history; retries avoid duplicate successful messages.
 Late answers cannot enter a replacement conversation. Buffered responses are
 validated before display; no fake character-by-character streaming is used.
+
+Unsafe, empty, or rejected citation-bearing model output returns a visible
+`model_rejected` fallback. That rejected output contributes no fact proposals,
+transcript memory, or summary notes. Accepted extractions remain **unconfirmed
+model proposals** until a deliberate, valid guided answer confirms them. Literal
+quote validation does not establish semantic truth, and a valid citation ID does
+not prove that its source supports the answer.
+
+### Expiry, recovery, and safety records
+
+By default, a conversation expires after **30 minutes without activity** or
+**8 hours of total age**. Idle cleanup runs even if no further request arrives.
+Up to 32 conversations can be active. Expiry cancels active model work and removes
+its conversation memory. A bounded checkpoint can retain the case ID, unresolved
+positive safety reports, and reported vehicle fields for **24 hours**, subject to
+the 128-record retention limit. This is temporary process memory, not a database.
+
+When the browser encounters expiry, it retains the visible transcript and draft
+and offers **Recover safety context**. Recovery uses a new bearer token for the
+same case; earlier chat memory, interview answers, parked confirmation, and negative
+safety answers are not restored. The recovery notice remains visible. The previous
+messages can still be read in the browser, but the assistant no longer remembers
+them; repeat relevant non-safety details before relying on a follow-up answer.
+
+After a server restart, checkpoint expiry, or checkpoint eviction, the site
+explains the history loss. **Continue with a new case and carry reported hazards**
+creates a new case and re-reports the positive indicators still visible in the tab.
+These receive new IDs and receipt times with a recovery-report source. They are not
+presented as the original historical record. Loss of history never resolves a hazard.
+
+If a conversation change succeeds on the server but its receipt is lost, the site
+offers **Retry conversation change**. This retries the same transition ID and
+payload while preserving the visible messages, draft, and safety state. Ordinary
+messages wait until that change is resolved. A cancelled/failed message can then
+be retried without another copy of its user bubble.
+
+If the replacement itself expires before that retry, the server hands back only
+the information needed to offer explicit recovery or history-loss acknowledgement.
+The UI does not treat that handoff as a restored active conversation.
+
+The **Safety** control stays usable after an urgent report. All five supported
+indicators can be recorded; duplicate reports preserve the original record.
+The safety list identifies each unresolved user report, its vehicle context, and
+when the application received it. The actual event time remains unknown. Reports
+made while another action is running are queued; a report rejected because of
+expiry remains visibly pending and is submitted after explicit recovery.
+
+The [lifecycle API contract](session-lifecycle.md) describes the limits, transition
+payloads, and trust boundaries. The [audit](phase-1-audit.md) records the executed
+checks and remaining limitations.
 
 ## Website and chat interaction
 
@@ -184,6 +251,15 @@ from validated records; model HTML is displayed as text, never executed.
 | `--check` | Availability check; exits after probing configured services |
 | `--photos` | One-time public licensed photography download |
 | `--port` | Loopback port, default 8765 |
+| `MAKAI_SESSION_IDLE_SECONDS` / `--session-idle-seconds` | Inactivity limit; default 1800 seconds |
+| `MAKAI_SESSION_MAX_SECONDS` / `--session-max-seconds` | Absolute active age limit; default 28800 seconds |
+| `MAKAI_SESSION_RECOVERY_SECONDS` / `--session-recovery-seconds` | Temporary checkpoint retention; default 86400 seconds |
+| `MAKAI_MAX_SESSIONS` / `--max-sessions` | Active conversation cap; default 32, allowed 1–256 |
+| `MAKAI_MAX_RECOVERIES` / `--max-recoveries` | Retired/checkpoint record cap; default 128, allowed 1–1024 |
+
+Retention durations must be finite, positive, and no greater than 604800 seconds
+(seven days). No setting disables expiry. `.env.example` documents these values;
+export them into the process environment or use the CLI flags.
 
 `GET /api/health` returns model configuration/availability and whether search is
 configured. It does not expose secrets, and configuration alone is not successful
@@ -214,8 +290,10 @@ a Lebanese Arabic follow-up, and a current question with supporting sources.
 Any unavailable model, credential, or network dependency must be reported as an
 unverified integration rather than a passed test.
 
-Server restart clears cases and conversation memory. Browser reload loses access
-to the active conversation. Accounts, commercial checkout, confirmed inventory,
+Server restart clears cases, conversation memory, and recovery checkpoints. An
+already open tab can explicitly start a new case carrying visible positive reports;
+a browser reload loses access to that tab's old conversation and draft. Accounts,
+commercial checkout, confirmed inventory,
 BLATA dispatch, and durable records are outside this upgrade. No automotive
 accuracy or production-readiness claim is made.
 

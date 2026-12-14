@@ -10,11 +10,13 @@ from mechiq.mech_chat import ChatService
 from mechiq.mech_model import OllamaProvider
 from mechiq.mech_search import BraveSearchProvider, SearchError
 from mechiq.makai_photos import CATALOG, PHOTO_CACHE, PHOTOS, download_all, photo_bytes
+from mechiq.session_lifecycle import SessionPolicy
 
 _ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/case-client.js": ("case-client.js", "text/javascript; charset=utf-8"),
     "/hero.svg": ("hero.svg", "image/svg+xml"),
     "/catalog.json": ("catalog.json", "application/json; charset=utf-8"),
 }
@@ -39,12 +41,25 @@ def _unique_pairs(pairs):
 class MakaiServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, port=8765, photo_dir=PHOTO_CACHE, provider=None, search_provider=None):
-        super().__init__(("127.0.0.1", port), Handler)
-        self.store = CaseStore()
+    def __init__(self, port=8765, photo_dir=PHOTO_CACHE, provider=None, search_provider=None,
+                 *, store=None):
+        self.store = store if store is not None else CaseStore()
         self.chat = ChatService(self.store, provider, search_provider)
         self.photo_dir = Path(photo_dir)
         self._model_ready = None
+        super().__init__(("127.0.0.1", port), Handler)
+
+    def service_actions(self):
+        # serve_forever invokes this even when no requests arrive.
+        self.store.cleanup()
+
+    def shutdown(self):
+        self.store.close()
+        super().shutdown()
+
+    def server_close(self):
+        self.store.close()
+        super().server_close()
 
     def readiness(self, refresh=False):
         provider = self.chat.provider
@@ -155,8 +170,6 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_pairs)
             if self.path == "/api/session":
                 result = self.server.store.create(payload)
-                if payload.get("previous_session"):
-                    self.server.chat.clear(payload["previous_session"])
                 result.update(self.server.readiness())
             elif self.path == "/api/chat":
                 result = self.server.chat.message(payload)
@@ -164,10 +177,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = self.server.chat.cancel(payload)
             else:
                 result = self.server.store.action(payload)
-                if payload.get("kind") == "reset":
-                    self.server.chat.clear(result["session"])
         except RequestError as exc:
-            self._json(exc.status, {"error": str(exc)})
+            self._json(exc.status, exc.public())
         except (ValueError, TypeError, RecursionError):
             self._json(400, {"error": "Invalid input. Follow the current question and its options."})
         except TimeoutError:
@@ -188,10 +199,27 @@ def main():
                         help="Explicit web search provider; brave requires BRAVE_API_KEY.")
     parser.add_argument("--check", action="store_true",
                         help="Check model availability and configured web search, then exit.")
+    parser.add_argument("--session-idle-seconds", type=float,
+                        default=os.environ.get("MAKAI_SESSION_IDLE_SECONDS", 1800),
+                        help="Expire inactive local conversations (default: 1800 seconds).")
+    parser.add_argument("--session-max-seconds", type=float,
+                        default=os.environ.get("MAKAI_SESSION_MAX_SECONDS", 28800),
+                        help="Maximum active conversation age (default: 28800 seconds).")
+    parser.add_argument("--session-recovery-seconds", type=float,
+                        default=os.environ.get("MAKAI_SESSION_RECOVERY_SECONDS", 86400),
+                        help="Retain bounded in-memory safety checkpoints (default: 86400 seconds).")
+    parser.add_argument("--max-sessions", type=int,
+                        default=os.environ.get("MAKAI_MAX_SESSIONS", 32),
+                        help="Maximum active local conversations (default: 32, maximum: 256).")
+    parser.add_argument("--max-recoveries", type=int,
+                        default=os.environ.get("MAKAI_MAX_RECOVERIES", 128),
+                        help="Maximum retired-session records (default: 128, maximum: 1024).")
     args = parser.parse_args()
     if args.search not in {"off", "brave"}:
         parser.error("MAKAI_SEARCH_PROVIDER must be off or brave.")
     try:
+        policy = SessionPolicy(args.session_idle_seconds, args.session_max_seconds,
+                               args.session_recovery_seconds, args.max_sessions, args.max_recoveries)
         provider = OllamaProvider(args.model) if args.model else None
         search_provider = (BraveSearchProvider(os.environ.get("BRAVE_API_KEY", ""))
                            if args.search == "brave" else None)
@@ -217,7 +245,8 @@ def main():
         failed = download_all()
         if failed:
             print("Some photos are unavailable. Retry --photos later: " + ", ".join(failed), flush=True)
-    with MakaiServer(args.port, provider=provider, search_provider=search_provider) as server:
+    with MakaiServer(args.port, provider=provider, search_provider=search_provider,
+                     store=CaseStore(policy=policy)) as server:
         status = server.readiness(refresh=True)
         print(f"MAKAI local research preview: http://{server.host}", flush=True)
         print("Do not deploy this development server or use while driving.", flush=True)
@@ -226,6 +255,9 @@ def main():
             print("Model not ready: verify Ollama is running and the selected model is installed.", flush=True)
         print("Web search: " + ("Brave enabled; minimized questions are sent to its HTTPS API."
                                if search_provider else "off"), flush=True)
+        print(f"Temporary sessions: idle {policy.idle_timeout:g}s; maximum age {policy.absolute_timeout:g}s. "
+              f"Safety recovery checkpoints: up to {policy.recovery_timeout:g}s in process memory; "
+              "restart loses them.", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

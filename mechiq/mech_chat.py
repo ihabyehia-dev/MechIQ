@@ -12,9 +12,11 @@ import unicodedata
 
 from mechiq.makai_api import RequestError
 from mechiq.makai_photos import CATALOG
+from mechiq.mech_context import ConversationContext
 from mechiq.mech_model import ModelError, validate_output
-from mechiq.mech_safety_text import reported_hazard
+from mechiq.mech_safety_text import reported_hazards
 from mechiq.mech_search import SearchError, Source, minimize_query, public_url
+from mechiq.safety import Presence, assess_safety
 
 _PRODUCTS = {p["id"]: p for p in CATALOG["products"]}
 _REFUSAL = ("I'm Mech AI, your automotive assistant. I can help with cars, "
@@ -36,9 +38,9 @@ _SEARCH = re.compile(
     r"(?:ابحث|إبحث|دورلي|دور لي|فتش|غوغل|جوجل|عالنت|أحدث|احدث|استدعاء|"
     r"سعر|أسعار|اسعار|مواصفات|عزم الشد|نوع الزيت)", re.I)
 _SPEC = re.compile(r"\b(?:torque spec|oil (?:grade|capacity|spec)|fitment|compatible with|part number|service interval)\b|مواصفات|عزم الشد|نوع الزيت", re.I)
-_CONTEXT_HINT = re.compile(r"\b(?:my (?:car|vehicle|engine)|i (?:have|drive|own)|actually|correction|model year)\b|سيارتي|عندي|قصدي|تصحيح|موديل", re.I)
 _DANGEROUS_REPLY = re.compile(
     r"\b(?:continue|keep|resume|go on)\s+driving\b|\b(?:safe|okay|ok|fine)\s+to\s+drive\b|"
+    r"\b(?:no danger|nothing to worry about|(?:the|your) (?:car|vehicle) is safe)\b|"
     r"(?:^|[.!?]\s+)(?:replace|swap|change)\s+(?:(?:the|your|a)\s+)?"
     r"(?:battery|alternator|brakes?|fuel pump|steering|airbag)\b|"
     r"\b(?:you (?:must|should|need to)|just)\s+replace\b|"
@@ -48,7 +50,7 @@ _REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{8,80}")
 _MAX_TURNS = 20
 _MAX_HISTORY_CHARS = 24000
 _MAX_CACHE = 16
-_MAX_RETIRED = 32
+_MAX_REQUEST_IDS = 256
 _REQUEST_TIMEOUT = 85
 
 
@@ -140,45 +142,15 @@ class _Run:
 class _Memory:
     generation: int
     turns: list = field(default_factory=list)
-    profile: dict = field(default_factory=dict)
-    garage: dict = field(default_factory=dict)
-    notes: list = field(default_factory=list)
+    context: ConversationContext = field(default_factory=ConversationContext)
+    declared_vehicle: dict = field(default_factory=dict)
+    vehicle_draft: dict | None = None
+    next_position: int = 0
     active: _Run | None = None
     completed: OrderedDict = field(default_factory=OrderedDict)
-    retired: OrderedDict = field(default_factory=OrderedDict)
-
-
-def _apply_turn(profile, garage, notes, turn):
-    supplied = turn.get("vehicle")
-    if supplied is not None and supplied != garage:
-        # A deliberately edited garage draft is new context; an unchanged draft
-        # must not overwrite a newer conversational correction.
-        for key in {"make", "model", "model_year", "engine", "powertrain", "transmission"}:
-            profile.pop(key, None)
-        for key, value in supplied.items():
-            if value:
-                profile[key] = {"key": key, "value": value, "quote": value, "source": "garage"}
-        garage.clear()
-        garage.update(supplied)
-    updated = {fact["key"]: fact for fact in turn["facts"]}
-    changed = {key for key in {"make", "model", "model_year"} & updated.keys()
-               if key in profile and profile[key]["value"] != updated[key]["value"]}
-    if changed:
-        obsolete = {"engine", "powertrain", "transmission"}
-        if "make" in changed:
-            obsolete.update({"model", "model_year"})
-        if "model" in changed:
-            obsolete.add("make")
-        for key in obsolete - updated.keys():
-            profile.pop(key, None)
-    for fact in turn["facts"]:
-        profile[fact["key"]] = {**fact, "source": "user_report"}
-    text = turn["text"]
-    if not notes or _CONTEXT_HINT.search(text):
-        note = text[:500]
-        if not notes or notes[-1] != note:
-            notes.append(note)
-            del notes[:-6]
+    fingerprints: dict = field(default_factory=dict)
+    finished: set = field(default_factory=set)
+    retired: set = field(default_factory=set)
 
 
 class ChatService:
@@ -190,6 +162,7 @@ class ChatService:
         self._memory = {}
         self._guard = RLock()
         self._model_slots = BoundedSemaphore(4)
+        self.store.add_retirement_listener(self._retire)
 
     def _action(self, token, revision, kind="read", key="", value=""):
         return self.store.action({"session": token, "revision": revision, "kind": kind,
@@ -203,31 +176,52 @@ class ChatService:
                 if memory.active.timer:
                     memory.active.timer.cancel()
 
-    def cancel(self, payload):
-        if (type(payload) is not dict or set(payload) != {"session", "request_id"} or
-                type(payload["request_id"]) is not str or
-                _REQUEST_ID.fullmatch(payload["request_id"]) is None):
-            raise RequestError("Invalid cancellation request.")
-        state = self._action(payload["session"], 0)
+    def _retire(self, token, generation, reason):
+        """A delayed old-generation callback must never clear newer memory."""
         with self._guard:
-            memory = self._get_memory(state)
-            request_id = payload["request_id"]
-            if memory.active and memory.active.request_id == request_id:
-                memory.active.cancelled.set()
-                if memory.active.timer:
-                    memory.active.timer.cancel()
-                memory.active = None
-            # Also covers cancellation arriving just after a response completed.
-            memory.turns[:] = [turn for turn in memory.turns if turn["request_id"] != request_id]
-            memory.completed.pop(request_id, None)
-            memory.retired[request_id] = True
-            while len(memory.retired) > _MAX_RETIRED:
-                memory.retired.popitem(last=False)
+            memory = self._memory.get(token)
+            if memory is not None and memory.generation <= generation:
+                self.clear(token)
+
+    def cancel(self, payload):
+        if (type(payload) is not dict or not {"session", "request_id"} <= set(payload) or
+                set(payload) - {"session", "request_id", "generation"} or
+                type(payload["request_id"]) is not str or
+                _REQUEST_ID.fullmatch(payload["request_id"]) is None or
+                ("generation" in payload and type(payload["generation"]) is not int)):
+            raise RequestError("Invalid cancellation request.")
+        with self._guard:
+            with self.store.guard(payload["session"], payload.get("generation")) as state:
+                if "generation" not in payload and state["generation"] > 0:
+                    raise RequestError("Refresh the conversation generation before cancelling a request.",
+                                       409, code="stale_generation")
+                memory = self._get_memory(state)
+                request_id = payload["request_id"]
+                if request_id not in memory.fingerprints:
+                    if len(memory.fingerprints) >= _MAX_REQUEST_IDS:
+                        raise RequestError("This conversation reached its request limit. Start a new conversation while preserving unresolved safety reports.", 409)
+                    memory.fingerprints[request_id] = None
+                affected = any(turn["request_id"] == request_id for turn in memory.turns)
+                # Remove both visible turns and any compacted contributions.
+                memory.turns[:] = [turn for turn in memory.turns if turn["request_id"] != request_id]
+                affected = memory.context.forget(request_id) or affected
+                if memory.active and (memory.active.request_id == request_id or affected):
+                    # A newer run may already have read the cancelled context.
+                    # Retire it as well instead of allowing that context to be
+                    # reintroduced by its derived answer.
+                    memory.active.cancelled.set()
+                    if memory.active.timer:
+                        memory.active.timer.cancel()
+                    memory.active = None
+                memory.completed.pop(request_id, None)
+                memory.retired.add(request_id)
         return {"session": state["session"], "request_id": request_id, "cancelled": True}
 
     def _get_memory(self, state):
         token, generation = state["session"], state["generation"]
         memory = self._memory.get(token)
+        if memory is not None and memory.generation > generation:
+            raise RequestError("This message belongs to an earlier conversation.", 409)
         if memory is None or memory.generation != generation:
             if memory and memory.active:
                 memory.active.cancelled.set()
@@ -237,66 +231,111 @@ class ChatService:
             self._memory[token] = memory
         return memory
 
-    def _begin(self, state, payload, request_id):
+    def _begin(self, state, payload, request_id, urgent_report=False):
         fingerprint = sha256(json.dumps(payload, sort_keys=True, ensure_ascii=True).encode()).hexdigest()
         with self._guard:
-            memory = self._get_memory(state)
-            if request_id in memory.retired:
-                raise RequestError("That request was cancelled. Send again with a new request ID.", 409)
-            cached = memory.completed.get(request_id)
-            if cached:
-                if cached[0] != fingerprint:
+            # Lock order is always chat -> store. Registration and the current
+            # generation check are atomic with respect to expiry and reset.
+            with self.store.guard(state["session"], state["generation"], touch=True) as latest:
+                memory = self._get_memory(latest)
+                if request_id in memory.retired:
+                    raise RequestError("That request was cancelled. Send again with a new request ID.", 409)
+                previous_fingerprint = memory.fingerprints.get(request_id)
+                if previous_fingerprint is not None and previous_fingerprint != fingerprint:
                     raise RequestError("A request ID cannot be reused for a different message.", 409)
-                if cached[1]["state"]["revision"] != state["revision"]:
-                    raise RequestError("The conversation state has changed. Send a new message.", 409)
-                return memory, None, deepcopy(cached[1])
-            if memory.active and not memory.active.cancelled.is_set():
-                if memory.active.request_id == request_id:
-                    raise RequestError("This message is already being processed.", 409)
-                raise RequestError("A response is already running in this conversation. Stop it or wait.", 429)
-            run = _Run(request_id, fingerprint, state["generation"])
+                cached = memory.completed.get(request_id)
+                if cached:
+                    if cached[0] != fingerprint:
+                        raise RequestError("A request ID cannot be reused for a different message.", 409)
+                    if cached[1]["state"]["revision"] != latest["revision"]:
+                        raise RequestError("The conversation state has changed. Send a new message.", 409)
+                    return memory, None, deepcopy(cached[1]), latest
+                if request_id in memory.finished:
+                    raise RequestError("This request already completed and its response is no longer cached. Send a new message with a new request ID.", 409)
+                if request_id not in memory.fingerprints and len(memory.fingerprints) >= _MAX_REQUEST_IDS:
+                    raise RequestError("This conversation reached its request limit. Start a new conversation while preserving unresolved safety reports.", 409)
+                if not latest["urgent"] and payload["revision"] != latest["revision"]:
+                    raise RequestError("Case changed. Refresh before continuing.", 409)
+                if memory.active and not memory.active.cancelled.is_set():
+                    if urgent_report:
+                        memory.active.cancelled.set()
+                        if memory.active.timer:
+                            memory.active.timer.cancel()
+                        memory.active = None
+                    elif memory.active.request_id == request_id:
+                        raise RequestError("This message is already being processed.", 409)
+                    else:
+                        raise RequestError("A response is already running in this conversation. Stop it or wait.", 429)
+                clear_selection = False
+                if (payload.get("vehicle") is not None and not urgent_report
+                        and payload["revision"] == latest["revision"]):
+                    latest = self.store.update_vehicle(latest["session"], latest["generation"],
+                                                       payload["vehicle"])
+                    clear_selection = not payload["vehicle"] and memory.vehicle_draft != payload["vehicle"]
+                    memory.vehicle_draft = deepcopy(payload["vehicle"])
+                declared_vehicle = latest.get("reported_vehicle", {})
+                if declared_vehicle != memory.declared_vehicle or clear_selection:
+                    # These are explicit case/garage updates, independent of
+                    # whether the following model response can be accepted.
+                    memory.turns.clear()
+                    memory.context = ConversationContext()
+                    memory.declared_vehicle = deepcopy(declared_vehicle)
+                run = _Run(request_id, fingerprint, latest["generation"])
 
-            def expire():
-                run.timed_out = True
-                run.cancelled.set()
+                def expire():
+                    run.timed_out = True
+                    run.cancelled.set()
 
-            run.timer = Timer(max(0, run.deadline - monotonic()), expire)
-            run.timer.daemon = True
-            run.timer.start()
-            memory.active = run
-            return memory, run, None
+                self.store.register_operation(latest["session"], run.generation, run.cancelled)
+                memory.fingerprints[request_id] = fingerprint
+                run.timer = Timer(max(0, run.deadline - monotonic()), expire)
+                run.timer.daemon = True
+                run.timer.start()
+                memory.active = run
+                return memory, run, None, latest
+
+    def _check_run(self, token, memory, run):
+        if run.timed_out or monotonic() >= run.deadline:
+            run.cancelled.set()
+            raise RequestError("The AI response timed out. No generated answer was saved; please retry.", 504)
+        if (run.cancelled.is_set() or self._memory.get(token) is not memory or
+                memory.active is not run):
+            raise RequestError("Generation cancelled or superseded.", 409)
 
     def _check(self, token, memory, run):
         with self._guard:
-            if run.timed_out or monotonic() >= run.deadline:
-                run.cancelled.set()
-                raise RequestError("The AI response timed out. Your case is unchanged; please retry.", 504)
-            if (run.cancelled.is_set() or self._memory.get(token) is not memory or
-                    memory.active is not run):
-                raise RequestError("Generation cancelled or superseded.", 409)
+            with self.store.guard(token, run.generation):
+                self._check_run(token, memory, run)
 
-    def _history(self, state):
+    def _conversation_context(self, memory, vehicle=None):
+        context = deepcopy(memory.context)
+        for turn in memory.turns:
+            context.apply(turn)
+        if vehicle is not None:
+            context.apply({"vehicle": vehicle, "facts": [], "text": "",
+                           "request_id": "", "position": memory.next_position})
+        return context
+
+    def _history(self, state, vehicle=None):
         with self._guard:
             memory = self._memory.get(state["session"])
             if not memory or memory.generation != state["generation"]:
                 return []
+            context = self._conversation_context(memory, vehicle)
             return [{"role": role, "content": turn[key]}
-                    for turn in memory.turns
+                    for turn in memory.turns if turn["position"] >= context.history_start
                     for role, key in (("user", "text"), ("assistant", "reply"))]
 
     def _context(self, state, memory, vehicle, component, active, sources, web_status, attempted):
         with self._guard:
-            profile, garage, notes = deepcopy(memory.profile), dict(memory.garage), list(memory.notes)
-            for turn in memory.turns:
-                _apply_turn(profile, garage, notes, turn)
-            if vehicle is not None:
-                _apply_turn(profile, garage, notes,
-                            {"vehicle": vehicle, "facts": [], "text": ""})
+            context = self._conversation_context(memory, vehicle)
         return {
             "reported_answers": state["answers"],
-            "user_reported_context": list(profile.values()),
-            "remembered_user_statements": [note for note in notes if note],
-            "garage_vehicle": garage,
+            "user_reported_context": context.public_profile(),
+            "remembered_user_statements": context.public_notes(),
+            "garage_vehicle": context.garage,
+            "context_notice": state.get("context_notice", ""),
+            "reported_hazards": state.get("hazards", []),
             "current_question": state["question"] if active else None,
             "component": _PRODUCTS.get(component), "diagnostic_active": active,
             "urgent": state["urgent"], "urgent_message": state["message"] if state["urgent"] else "",
@@ -374,31 +413,34 @@ class ChatService:
     def _finish(self, state, memory, run, text, vehicle, response, remember=True):
         token = state["session"]
         with self._guard:
-            self._check(token, memory, run)
-            latest = self._action(token, state["revision"])
-            if latest["generation"] != run.generation:
-                raise RequestError("The conversation was reset during generation.", 409)
-            if latest["urgent"] and not state["urgent"]:
-                response = self._pack(latest, run, "safety", latest["message"], "safety",
-                                      notices=["The earlier answer was discarded because a new urgent report arrived."])
-            elif latest["revision"] != state["revision"]:
-                raise RequestError("The case changed while the reply was generated. Please retry.", 409)
-            response["state"] = latest
-            if remember:
-                memory.turns.append({"request_id": run.request_id, "text": text,
-                                     "reply": response["reply"], "facts": response["facts"],
-                                     "vehicle": deepcopy(vehicle)})
-                while (len(memory.turns) > _MAX_TURNS or
-                       sum(len(turn["text"]) + len(turn["reply"]) for turn in memory.turns) > _MAX_HISTORY_CHARS):
-                    old = memory.turns.pop(0)
-                    _apply_turn(memory.profile, memory.garage, memory.notes, old)
-            memory.completed[run.request_id] = (run.fingerprint, deepcopy(response))
-            while len(memory.completed) > _MAX_CACHE:
-                memory.completed.popitem(last=False)
-            memory.active = None
-            if run.timer:
-                run.timer.cancel()
-            return response
+            # Hold the store guard until memory is committed. A reset, expiry,
+            # or new hazard cannot race between validation and persistence.
+            with self.store.guard(token, run.generation) as latest:
+                self._check_run(token, memory, run)
+                if latest["revision"] != state["revision"]:
+                    if latest["urgent"]:
+                        response = self._pack(latest, run, "safety", latest["message"], "safety",
+                            notices=["The earlier answer was discarded because a new urgent report arrived."])
+                        remember = False
+                    else:
+                        raise RequestError("The case changed while the reply was generated. Please retry.", 409)
+                response["state"] = latest
+                if remember:
+                    memory.turns.append({"request_id": run.request_id, "text": text,
+                                         "reply": response["reply"], "facts": response["facts"],
+                                         "vehicle": deepcopy(vehicle), "position": memory.next_position})
+                    memory.next_position += 1
+                    while (len(memory.turns) > _MAX_TURNS or
+                           sum(len(turn["text"]) + len(turn["reply"]) for turn in memory.turns) > _MAX_HISTORY_CHARS):
+                        memory.context.apply(memory.turns.pop(0))
+                memory.completed[run.request_id] = (run.fingerprint, deepcopy(response))
+                memory.finished.add(run.request_id)
+                while len(memory.completed) > _MAX_CACHE:
+                    memory.completed.popitem(last=False)
+                memory.active = None
+                if run.timer:
+                    run.timer.cancel()
+                return response
 
     def message(self, payload):
         required = {"session", "revision", "text", "component", "active"}
@@ -421,23 +463,39 @@ class ChatService:
                 (vehicle.get("model_year", "") and
                  re.fullmatch(r"[0-9]{4}", vehicle["model_year"]) is None)):
             raise RequestError("Invalid reported vehicle context.")
-        state = self._action(token, revision)
-        if "generation" in payload and (type(payload["generation"]) is not int or
-                                         payload["generation"] != state["generation"]):
-            raise RequestError("This message belongs to an earlier conversation.", 409)
-        flag = reported_hazard(text)
-        new_hazard = flag is not None and not state["urgent"]
-        if new_hazard:
-            state = self._action(token, revision, "hazard", flag.value, "present")
-        if not state["urgent"] and state["revision"] != revision:
-            raise RequestError("Case changed. Refresh before continuing.", 409)
-        memory, run, cached = self._begin(state, payload, request_id)
+        flags = reported_hazards(text)
+        try:
+            state = self._action(token, revision)
+            if (("generation" not in payload and state["generation"] > 0) or
+                    ("generation" in payload and (type(payload["generation"]) is not int or
+                                                  payload["generation"] != state["generation"]))):
+                raise RequestError("This message belongs to an earlier conversation.",
+                                   409, code="stale_generation")
+            was_urgent = state["urgent"]
+            if flags:
+                # Generation is checked again under the same store lock as every
+                # hazard write; a reset after the initial read cannot receive it.
+                state = self.store.report_hazards(token, state["generation"], flags,
+                                                  source="chat_message", vehicle=vehicle,
+                                                  revision=revision)
+            memory, run, cached, state = self._begin(state, payload, request_id, urgent_report=bool(flags))
+        except RequestError as exc:
+            if flags:
+                # An expired token must not receive a write into a replacement
+                # case, but its current warning still deserves immediate help.
+                warning = assess_safety({flag: Presence.PRESENT for flag in flags}).message
+                raise RequestError(warning + " " + str(exc), exc.status,
+                                   code=exc.code, recoverable=exc.recoverable) from None
+            raise
         if cached is not None:
             return cached
+        # A stale urgent follow-up may still be answered, but its browser draft
+        # must not replace the current case's explicitly selected vehicle.
+        vehicle = state.get("reported_vehicle", vehicle)
         try:
-            if new_hazard:
+            if flags or (state["urgent"] and not was_urgent):
                 response = self._pack(state, run, "safety", state["message"], "safety")
-                return self._finish(state, memory, run, text, vehicle, response)
+                return self._finish(state, memory, run, text, vehicle, response, remember=False)
 
             known = _known(text, component, state, active)
             if known and known[0] in {"out_of_domain", "clarify"}:
@@ -475,7 +533,7 @@ class ChatService:
             def generate():
                 context = self._context(state, memory, vehicle, component, active,
                                         sources, web_status, attempted)
-                messages = self._history(state) + [{"role": "user", "content": json.dumps({
+                messages = self._history(state, vehicle) + [{"role": "user", "content": json.dumps({
                     "context": context, "new_message": text}, ensure_ascii=False)}]
                 return validate_output(self._complete(messages, token, memory, run), text,
                                        [source.id for source in sources])
@@ -494,10 +552,11 @@ class ChatService:
                                           "model_unavailable", notices=[state["message"]])
                 elif known and not needs_search:
                     intent, reply, source = known
-                    response = self._pack(state, run, intent, reply, "offline_knowledge", source=source,
+                    response = self._pack(state, run, intent, reply, "model_unavailable", source=source,
                                           notices=["The language model is unavailable; this is a limited offline response."])
                 else:
-                    reply = "The language model is unavailable or returned an invalid reply. Please retry; your case hasn't changed."
+                    reply = ("The language model is unavailable or returned an invalid reply. "
+                             "No generated answer or extracted facts were saved. Please retry.")
                     if sources:
                         reply += "\n\nSearch results: " + " ".join("[" + item.id + "]" for item in sources)
                     response = self._pack(state, run, "clarify",
@@ -507,39 +566,61 @@ class ChatService:
 
             intent, reply, facts = result["intent"], result["reply"], result["facts"]
             citations = result["citations"]
+            remember = True
+            rejected_reason = None
+            unusable_reply = not reply or _unsafe_reply(reply)
             if result["discarded_citations"]:
                 notices.append("Unrecognized source references were removed.")
             if intent == "out_of_domain":
                 reply, facts, citations = _REFUSAL, [], []
+                remember = False
             elif state["urgent"]:
                 intent, facts = "safety", []
-                if not reply or _unsafe_reply(reply):
+                if unusable_reply:
+                    rejected_reason = "empty_reply" if not reply else "unsafe_reply"
                     reply = _urgent_followup(text, state)
+                    citations = []
                 notices.append(state["message"])
             elif intent == "safety":
                 # A model warning cannot fabricate a present/absent observation.
                 facts = []
-                if not reply or _unsafe_reply(reply):
+                if unusable_reply:
+                    rejected_reason = "empty_reply" if not reply else "unsafe_reply"
                     reply = "A serious concern may be present. Seek qualified assistance if a hazard is present, and tell me what you observed."
+                    citations = []
                 notices.append("A model warning is unconfirmed. It does not clear the vehicle for driving.")
-            elif not reply or _unsafe_reply(reply):
+            elif unusable_reply:
+                rejected_reason = "empty_reply" if not reply else "unsafe_reply"
                 reply = ("I can't verify that advice. A symptom alone does not confirm a failed part. "
                          "Tell me what you observed and I can explain the possibilities without guessing a repair.")
+                intent = "clarify"
                 citations = []
-            # Current/specification claims must not be returned as verified without citations.
-            if attempted and intent not in {"clarify", "greeting", "out_of_domain", "safety"} and not citations:
+            # Identifier validation does not prove claim support. These are
+            # explicit abstention gates, not a claim-level evidence evaluator.
+            unsupported = (attempted and intent not in {"clarify", "greeting", "out_of_domain", "safety"}
+                           or result["discarded_citations"] and intent not in {"out_of_domain", "safety"})
+            if rejected_reason is None and unsupported and not citations:
+                rejected_reason = "unverified_sources"
                 reply = ("I couldn't verify a source-backed answer for that question. "
                          "Please check the available sources or retry with the vehicle's make, model, year, engine and market where relevant.")
                 if sources:
                     reply += "\n\nSearch results: " + " ".join("[" + item.id + "]" for item in sources)
                     citations = [item.id for item in sources]
                 intent = "clarify"
-            response = self._pack(state, run, intent, reply, "local_model", facts=facts,
+            if rejected_reason is not None:
+                facts = []
+                remember = False
+                notices.append("The generated answer was rejected. Its extracted facts were discarded and it was not added to conversation memory.")
+            response = self._pack(state, run, intent, reply,
+                                  "model_rejected" if rejected_reason else "local_model", facts=facts,
                                   sources=sources, citations=citations, notices=notices)
-            return self._finish(state, memory, run, text, vehicle, response)
+            if rejected_reason is not None:
+                response["rejected_reason"] = rejected_reason
+            return self._finish(state, memory, run, text, vehicle, response, remember=remember)
         finally:
             if run.timer:
                 run.timer.cancel()
             with self._guard:
                 if self._memory.get(token) is memory and memory.active is run:
                     memory.active = None
+            self.store.unregister_operation(token, run.cancelled)

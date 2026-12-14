@@ -62,7 +62,7 @@ class ChatTests(unittest.TestCase):
 
     def test_model_proposals_require_confirmation(self):
         text = "My 1996 Hyundai Sonata won't start"
-        stub = Stub({"intent": "diagnostic", "reply": "Replace the battery.", "facts": [
+        stub = Stub({"intent": "diagnostic", "reply": "What did you observe when it did not start?", "facts": [
             {"key": "make", "value": "Hyundai", "quote": "Hyundai"},
             {"key": "model_year", "value": "1996", "quote": "1996"},
             {"key": "parked", "value": "yes", "quote": "Hyundai"},
@@ -72,7 +72,7 @@ class ChatTests(unittest.TestCase):
         result = self.send(text)
         self.assertEqual(result["intent"], "diagnostic")
         self.assertEqual([x["key"] for x in result["facts"]], ["make", "model_year"])
-        self.assertNotIn("Replace the battery", result["reply"])
+        self.assertEqual(result["reply"], "What did you observe when it did not start?")
         self.assertEqual(self.read()["answers"], {})
         self.assertEqual(self.read()["question"]["id"], "parked")
 

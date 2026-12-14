@@ -16,6 +16,21 @@ python -m mechiq.makai_web --photos
 
 Open http://127.0.0.1:8765. The black-and-orange website has one **Ask MECH AI** launcher, opening an animated, opaque centered chat over a blurred backdrop. A configured local Ollama model provides multi-turn automotive conversation; optional server-side Brave Search supplies validated source links. Without a model, the assistant clearly identifies its limited offline mode. Model and search credentials are not included. The catalog remains illustrative, with no commercial inventory or verified fitment. See the [PowerShell setup, connection checks, privacy boundary, and testing guide](docs/makai-web.md).
 
+## Reliability foundation
+
+Conversation lifetimes are bounded. Expiry offers explicit recovery of retained
+vehicle context and unresolved safety reports; missing history requires a clear
+acknowledgement before a new case is created. Multiple distinct hazards remain
+recorded with their original vehicle context and receipt time. Rejected model
+answers cannot contribute facts or conversation memory, and retries, cancellation,
+and replacement conversations are guarded against stale work.
+
+See the [Phase 1 audit and verification record](docs/phase-1-audit.md),
+[session and recovery API contract](docs/session-lifecycle.md), and
+[six-phase roadmap](docs/roadmap.md). Durable accounts, claim-level source support,
+an integrated evidence-ranked diagnostic workflow, and real-model evaluation remain
+later work. Passing software checks does not establish automotive accuracy.
+
 ## Try the local interview
 
 With Python 3.12 or newer, run from the repository root:

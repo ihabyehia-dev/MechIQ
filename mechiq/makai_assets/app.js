@@ -1,3 +1,5 @@
+import {request, SAFETY_FLAGS, reportedFlags, sessionFailure, recoveryPayload} from "/case-client.js";
+
 "use strict";
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;};
@@ -96,11 +98,37 @@ function detailPage(p){const c=categoryMap.get(p.category);const pos=recent.inde
 function performance(){const title=el("h1","PRECISION BEFORE ");title.append(el("span","POWER."));const root=el("div");root.append(breadcrumb([["Performance",null]]),add(el("div",undefined,"hero performance-hero"),add(el("div",undefined,"hero-copy"),el("p","MAKAI / PERFORMANCE","eyebrow"),title,el("p","Explore the engineering behind motion, control and braking. Verified fitment and professional inspection come first."),rowActions(link("Engine components","/parts/category/engines","primary"),link("Braking systems","/parts/category/brakes","outline"))),photo("performance","hero-photo",true)),railSection("Performance essentials","Discover components, not unverified upgrades.",["engine","turbo","exhaust","wheel","tire","brake-disc","shock"].map(id=>card(productMap.get(id)))),photoStatus());return root;}
 function garage(){const root=el("div");root.append(breadcrumb([["My Garage",null]]),heading("MAKAI / MY GARAGE","Your vehicle, your journey.","Save your vehicle's details to give Mech AI useful context for your next question."));
   const form=el("form",undefined,"garage-form");form.id="garage-form";for(const [name,title,placeholder] of [["make","Manufacturer","e.g. Hyundai"],["model","Model","e.g. Sonata"],["model_year","Model year","1996"]]){const input=el("input");input.name=name;input.maxLength=name==="model_year"?4:100;input.placeholder=placeholder;input.value=vehicleDraft[name]||"";if(name==="model_year"){input.inputMode="numeric";input.pattern="[0-9]{4}";}form.append(add(el("label",title),input));}
-  const submit=el("button","Save vehicle","primary");submit.type="submit";const note=el("p","Your vehicle details stay in this tab. They are reported context, not a verified vehicle identity.","fine wide");note.id="garage-status";note.setAttribute("role","status");form.append(submit,note,button("Clear vehicle",()=>{vehicleDraft={};form.reset();form.querySelectorAll("input").forEach(i=>i.value="");vehicleLabel();renderState();note.textContent="Vehicle details cleared.";},"outline"));
-  form.addEventListener("submit",event=>{event.preventDefault();vehicleDraft=Object.fromEntries([...new FormData(form)].map(([key,value])=>[key,String(value).trim()]));vehicleLabel();renderState();note.textContent="Vehicle saved. Use Ask MECH AI whenever you are ready to chat.";if(diagnosticActive&&state?.question&&!state.question.options.length&&vehicleDraft[state.question.id])$("answer").value=vehicleDraft[state.question.id];});
+  const submit=el("button","Save vehicle","primary");submit.type="submit";const note=el("p","Your vehicle details stay in this tab. They are reported context, not a verified vehicle identity.","fine wide");note.id="garage-status";note.setAttribute("role","status");form.append(submit,note,button("Clear vehicle",()=>{if(!allowGarageChange({},note))return;vehicleDraft={};vehicleTouched=true;vehiclePending=true;proposals.clear();form.reset();form.querySelectorAll("input").forEach(i=>i.value="");vehicleLabel();renderState();note.textContent="Vehicle draft cleared. The next message will clear its previous context.";},"outline"));
+  form.addEventListener("submit",event=>{event.preventDefault();const next=Object.fromEntries([...new FormData(form)].map(([key,value])=>[key,String(value).trim()]));if(!allowGarageChange(next,note))return;vehicleDraft=next;vehicleTouched=true;vehiclePending=true;proposals.clear();vehicleLabel();renderState();note.textContent="Vehicle saved. Send a message to apply it before continuing a guided check.";if(diagnosticActive&&state?.question&&!state.question.options.length&&vehicleDraft[state.question.id])$("answer").value=vehicleDraft[state.question.id];});
   const intro=add(el("div",undefined,"info-box"),photo("workshop"),el("h3","Vehicle workspace"),el("p","Maintenance history, multiple vehicles and durable diagnostic records are planned. This release stores only the current tab's vehicle draft."));root.append(add(el("div",undefined,"garage-layout"),form,intro));return root;
 }
 function vehicleLabel(){$("vehicle-label").textContent=[vehicleDraft.make,vehicleDraft.model,vehicleDraft.model_year].filter(Boolean).join(" ")||"Select vehicle ›";}
+function allowGarageChange(next, note) {
+  if (!state?.urgent && !hazardPending) return true;
+  const current = Object.keys(state?.reported_vehicle || {}).length ? state.reported_vehicle : vehicleDraft;
+  const known = value => typeof value === "string" && value.trim() && value.trim().toLowerCase() !== "unknown";
+  const clearing = !Object.values(next).some(known) && Object.values(current).some(known);
+  const changing = ["make", "model", "model_year"].some(key =>
+    known(current[key]) && Object.hasOwn(next, key) && current[key].trim().toLowerCase() !== next[key].trim().toLowerCase());
+  if (!clearing && !changing) return true;
+  note.textContent = "This case contains unresolved safety reports. Keep it attached to the recorded vehicle; open MAKAI in a new tab for a different vehicle. Its known vehicle details cannot be replaced or cleared here.";
+  return false;
+}
+function syncConfirmedVehicle() {
+  vehicleDraft = Object.fromEntries(["make", "model", "model_year"]
+    .filter(key => state?.reported_vehicle?.[key]).map(key => [key, state.reported_vehicle[key]]));
+  vehicleLabel();
+  document.querySelectorAll("#garage-form input[name]").forEach(input => {input.value = vehicleDraft[input.name] || "";});
+}
+function acknowledgeVehicle(payload) {
+  if (!Object.hasOwn(payload, "vehicle")) return;
+  const same = Object.keys({...payload.vehicle, ...vehicleDraft})
+    .every(key => (payload.vehicle[key] || "") === (vehicleDraft[key] || ""));
+  if (!same) return;
+  if (vehiclePending) proposals.clear();
+  vehiclePending = false;
+  if (!Object.keys(payload.vehicle).length) vehicleTouched = false;
+}
 function compare(){const root=el("div");root.append(breadcrumb([["Compare",null]]),heading("MAKAI / COMPARISON","Compare components","Compare up to four component types. No numerical specifications or fitment claims are invented."));
   const list=[...comparisons].map(id=>productMap.get(id));if(!list.length){root.append(empty("No components selected for comparison."));return root;}
   const table=el("table",undefined,"compare-table"),thead=el("thead"),first=el("tr");first.append(el("th","Component"));for(const p of list)first.append(add(el("th"),photo(p.photo),link(p.name,"/parts/"+p.id,"link-more"),productButton(p,true)));thead.append(first);table.append(thead);
@@ -144,9 +172,13 @@ const dialog = $("chat");
 const launcher = $("launcher");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const WELCOME = "Hi, I’m MECH AI. Ask me anything about cars.";
-let state = null, busy = false, uncertain = false, hazardPending = false, queuedHazard = null;
+let state = null, busy = false, uncertain = false, hazardPending = false;
+let sessionIssue = null;
+const queuedHazards = new Set(), pendingHazards = new Set();
+let transitionAttempt = null;
 let diagnosticActive = false, modelConfigured = false, modelReady = null, searchConfigured = false;
-let vehicleDraft = {}, answerKey = "", safetyExpanded = false;
+let vehicleDraft = {}, vehicleTouched = false, vehiclePending = false, answerKey = "", safetyExpanded = false;
+let contextResetNotice = "";
 let activeRequest = null, previousAttempt = null, cancelPending = false, sessionPromise = null;
 let healthPromise = null;
 let conversationVersion = 0, modalVersion = 0, opener = launcher, scrollLock = null;
@@ -280,38 +312,10 @@ async function closeChat(returnFocus = true) {
   finishModalClose(returnFocus);
 }
 
-async function request(path, payload, timeout = 12000, signal = null) {
-  const controller = new AbortController();
-  const abort = () => controller.abort(signal?.reason);
-  if (signal?.aborted) abort();
-  else signal?.addEventListener("abort", abort, {once: true});
-  const timer = setTimeout(() => controller.abort(new DOMException("Request timed out", "TimeoutError")), timeout);
-  try {
-    const response = await fetch(path, {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      credentials: "same-origin",
-      body: JSON.stringify(payload),
-      cache: "no-store",
-      signal: controller.signal
-    });
-    let result;
-    try {result = await response.json();}
-    catch {throw new Error("The server returned an unreadable response. Please retry.");}
-    if (!response.ok) {
-      const error = new Error(typeof result.error === "string" ? result.error : "Request failed. Please retry.");
-      error.status = response.status;
-      throw error;
-    }
-    return result;
-  } finally {
-    clearTimeout(timer);
-    signal?.removeEventListener("abort", abort);
-  }
-}
 function providerStatus(mode = "") {
   if (mode === "safety") return "Here to help you stay safe";
   if (mode === "model_unavailable") return "AI connection unavailable";
+  if (mode === "model_rejected") return "Generated answer could not be used";
   if (mode === "offline_knowledge" || (!modelConfigured && !mode)) return "Limited offline mode";
   if (mode === "web_search" || mode === "web_grounded") return "Answer with web sources";
   if (modelConfigured && modelReady === false) return "AI connection needs attention";
@@ -327,6 +331,7 @@ function responseStatus(result) {
   const sources = sourceMapFor(result);
   const cited = (Array.isArray(result.citations) ? result.citations : []).map(id => sources.get(id)).filter(Boolean);
   if (!cited.length) return providerStatus(result.mode);
+  if (result.mode === "model_rejected") return "Search results · answer rejected";
   if (result.mode === "model_unavailable") return "Search results · AI unavailable";
   if (result.mode === "offline_knowledge") return cited.some(source => source.kind !== "reference") ?
     "Search results · AI offline" : "Offline answer · reference";
@@ -518,47 +523,112 @@ function fields(target, values) {
 }
 function setSafetyVisibility() {
   $("hazard-form").hidden = !safetyExpanded;
+  $("safety-reports").hidden = !safetyExpanded || !state?.hazards?.length;
   $("safety-toggle").setAttribute("aria-expanded", String(safetyExpanded));
+}
+function reconcileHazards() {
+  for (const flag of reportedFlags(state)) {
+    pendingHazards.delete(flag);
+    queuedHazards.delete(flag);
+  }
+  hazardPending = pendingHazards.size > 0;
+}
+function flushHazardQueue() {
+  if (busy || sessionIssue || transitionAttempt?.uncertain || !state || !queuedHazards.size) return;
+  const flag = queuedHazards.values().next().value;
+  queuedHazards.delete(flag);
+  action("hazard", flag, "present");
+}
+function noteSessionFailure(error) {
+  const issue = sessionFailure(error);
+  if (!issue) return false;
+  sessionIssue = issue;
+  uncertain = true;
+  proposals.clear();
+  renderRecovery();
+  $("session-recovery").scrollIntoView({block: "nearest"});
+  return true;
+}
+function renderRecovery() {
+  const notice = state?.recovery?.message || contextResetNotice;
+  const transitionUncertain = !!transitionAttempt?.uncertain;
+  $("session-recovery").hidden = !sessionIssue && !notice && !transitionUncertain;
+  $("session-recovery-message").textContent = sessionIssue ? (
+    sessionIssue.recoverable ?
+      "This session expired. Your draft and visible messages are still here. Recover the stored safety context before continuing; earlier chat memory will not be restored." :
+      "This session's history is unavailable. Your visible messages and reported hazards have been kept in this tab. Continuing creates a new case and reports those hazards again; it does not restore the lost history or establish that the vehicle is safe."
+  ) : notice;
+  $("recover-session").hidden = transitionUncertain || !sessionIssue?.recoverable;
+  $("acknowledge-history-loss").hidden = transitionUncertain || !sessionIssue || sessionIssue.recoverable || sessionIssue.code === "session_retired";
+  $("recover-session").disabled = busy || cancelPending;
+  $("acknowledge-history-loss").disabled = busy || cancelPending;
+  $("retry-conversation").hidden = !transitionUncertain;
+  $("retry-conversation").disabled = busy || cancelPending;
+  if (sessionIssue?.code === "session_retired") {
+    $("session-recovery-message").textContent = "This conversation was replaced. Use its newer conversation. These visible messages and safety reports have been kept here; this retired session cannot be used to change the new one.";
+  }
+  if (transitionUncertain) {
+    $("session-recovery-message").textContent = "The connection did not confirm the conversation change. Your draft, visible messages and safety reports are still here. Retry this change to find its result before continuing.";
+  }
+}
+function renderHazardRecords() {
+  const list = $("hazard-records");
+  list.replaceChildren();
+  for (const report of (state?.hazards || []).slice(0, SAFETY_FLAGS.length)) {
+    if (!SAFETY_FLAGS.includes(report.flag)) continue;
+    const item = el("li", undefined, "hazard-record");
+    item.dataset.flag = report.flag;
+    item.dataset.reportId = String(report.id || "");
+    item.append(el("strong", label(report.flag) + " · unresolved user report"));
+    const vehicle = [report.vehicle_context?.make, report.vehicle_context?.model, report.vehicle_context?.model_year].filter(Boolean).join(" ");
+    item.append(el("span", "Reported vehicle: " + (vehicle || "Unknown at the time of this report")));
+    const received = new Date(report.received_at);
+    const when = Number.isNaN(received.getTime()) ? "Receipt time unavailable" : "Recorded " + received.toLocaleString();
+    item.append(el("small", when + " · " + label(report.channel || "user report"), "fine"));
+    list.append(item);
+  }
 }
 function urgentBanner() {
   const urgent = hazardPending || state?.urgent;
-  const text = hazardPending && !state?.urgent ?
+  const text = hazardPending ?
     "Urgent report pending. Do not continue the journey. Seek assistance; do not wait for the assistant." :
-    "Urgent vehicle indicator reported. Do not continue the journey. Seek qualified assistance, or emergency services if there is immediate danger. You can still ask for help here.";
+    "Unresolved vehicle safety report. Do not continue the affected vehicle's journey. Seek qualified assistance, or emergency services for immediate danger. Safety lists each report and its recorded vehicle.";
   for (const id of ["urgent-banner", "chat-urgent"]) {
     $(id).hidden = !urgent;
     $(id).textContent = urgent ? text : "";
   }
 }
 function syncControls() {
-  const locked = busy || !!activeRequest || uncertain || hazardPending || !state || state.urgent;
+  const sessionBlocked = !!sessionIssue || !!transitionAttempt?.uncertain;
+  const locked = busy || !!activeRequest || uncertain || hazardPending || vehiclePending || sessionBlocked || !state || state.urgent;
   $("answer-form").querySelectorAll("input,button").forEach(n => {n.disabled = locked;});
   $("choices").querySelectorAll("button").forEach(n => {n.disabled = locked;});
   $("proposals").querySelectorAll("button").forEach(n => {n.disabled = locked;});
   $("resume").disabled = locked;
   const engaged = diagnosticActive || !!$("history").querySelector(".bubble") || !!state?.urgent;
   $("reset").hidden = !engaged;
-  $("reset").disabled = busy || cancelPending;
+  $("reset").disabled = busy || cancelPending || sessionBlocked;
   $("chat-options").hidden = !engaged;
   $("refresh").hidden = !uncertain;
-  $("refresh").disabled = busy || !!activeRequest || !state;
-  $("start-diagnostics").disabled = busy || !!activeRequest || !state;
+  $("refresh").disabled = busy || !!activeRequest || !state || sessionBlocked;
+  $("start-diagnostics").disabled = busy || !!activeRequest || !state || sessionBlocked || (vehiclePending && !diagnosticActive);
   dialog.classList.toggle("welcome-state", !engaged);
   setSafetyVisibility();
   // Urgency restricts dangerous advice on the server, never the user's ability to ask for help.
-  $("send-message").disabled = busy || !!activeRequest || cancelPending || !state || !$("message").value.trim();
+  $("send-message").disabled = busy || !!activeRequest || cancelPending || sessionBlocked || !state || !$("message").value.trim();
   $("stop-response").hidden = !activeRequest;
   $("stop-response").disabled = cancelPending;
   $("retry-message").hidden = !((previousAttempt || (!state && $("chat-error").textContent)) && !activeRequest);
-  $("retry-message").disabled = busy || cancelPending;
+  $("retry-message").disabled = busy || cancelPending || sessionBlocked;
   $("retry-message").textContent = state ? "Retry message" : "Retry connection";
   $("hazard-form").querySelectorAll("select,button").forEach(n => {
-    n.disabled = !state || !!state.urgent || queuedHazard !== null;
+    n.disabled = !state || sessionBlocked;
   });
   $("message-status").textContent = cancelPending ? "Stopping response…" :
     activeRequest ? "Mech AI is thinking · you can keep typing" :
     "Enter to send · Shift+Enter for a new line";
   urgentBanner();
+  renderRecovery();
 }
 function renderProposals(q) {
   const panel = $("proposals");
@@ -581,6 +651,11 @@ function renderProposals(q) {
 }
 function renderState() {
   if (!state) {syncControls();return;}
+  reconcileHazards();
+  renderHazardRecords();
+  const contextNotice = vehiclePending ? "Send a message to apply your selected vehicle before continuing the guided check. Urgent reports will use your selected vehicle." : state.context_notice || "";
+  $("case-context-notice").textContent = contextNotice;
+  $("case-context-notice").hidden = !contextNotice;
   const q = state.question;
   $("guided-check").hidden = !diagnosticActive;
   $("start-diagnostics").textContent = diagnosticActive ? "Hide guided check" : "Start guided check";
@@ -624,7 +699,7 @@ function chatPayload(text, id) {
   return {
     session: state.session, revision: state.revision, generation: state.generation,
     request_id: id, text, component: currentComponent(), active: diagnosticActive,
-    vehicle: {...vehicleDraft}
+    ...(vehicleTouched ? {vehicle: {...vehicleDraft}} : {})
   };
 }
 function validateChatResponse(result, attempt) {
@@ -633,22 +708,25 @@ function validateChatResponse(result, attempt) {
       result.state.generation !== attempt.payload.generation) throw new Error("The response could not be matched to this conversation. Please retry.");
 }
 async function sendMessage(retry = null) {
-  if (busy || activeRequest || cancelPending) return;
+  if (busy || activeRequest || cancelPending || sessionIssue || transitionAttempt?.uncertain) return;
   if (!state && !await ensureSession()) return;
   if (uncertain) {await action("read");if (uncertain) return;}
   const input = $("message"), text = retry ? retry.text : input.value.trim();
   if (!text || text.length > 2000) return;
-  if (!retry && diagnosticActive && state.question?.options?.length && !state.urgent) {
+  if (!retry && !vehiclePending && diagnosticActive && state.question?.options?.length && !state.urgent) {
     const normalized = text.toLowerCase().replace(/[.!?]+$/, "").trim();
     let choice = state.question.options.find(value => value === normalized || label(value) === normalized);
     if (!choice && state.question.options.includes("unknown") && ["not sure", "i don't know", "i dont know", "unsure"].includes(normalized)) choice = "unknown";
     if (choice) {input.value = "";sizeComposer();await action("answer", state.question.id, choice);return;}
   }
-  const canReuse = retry?.reuseId && retry.payload.session === state.session &&
+  const vehicleUnchanged = !retry || (Object.hasOwn(retry.payload, "vehicle") === vehicleTouched &&
+    (!vehicleTouched || Object.keys({...retry.payload.vehicle, ...vehicleDraft})
+      .every(key => (retry.payload.vehicle?.[key] || "") === (vehicleDraft[key] || ""))));
+  const canReuse = retry?.reuseId && vehicleUnchanged && retry.payload.session === state.session &&
     retry.payload.generation === state.generation && retry.payload.revision === state.revision;
   const id = canReuse ? retry.id : requestId();
   const payload = canReuse ? retry.payload : chatPayload(text, id);
-  if (retry && !canReuse) {payload.component = retry.payload.component;payload.vehicle = {...retry.payload.vehicle};}
+  if (retry && !canReuse) payload.component = retry.payload.component;
   const attempt = {
     id, text, payload, version: conversationVersion, controller: new AbortController(),
     userNode: retry?.userNode?.isConnected ? retry.userNode : null,
@@ -672,8 +750,9 @@ async function sendMessage(retry = null) {
     validateChatResponse(result, attempt);
     if (state.revision > result.state.revision || (state.urgent && !result.state.urgent) || (hazardPending && !result.state.urgent)) return;
     state = result.state;
-    if (state.urgent) hazardPending = false;
-    if (result.intent === "safety") proposals.clear();
+    acknowledgeVehicle(payload);
+    reconcileHazards();
+    if (result.intent === "safety" || ["model_rejected", "model_unavailable"].includes(result.mode)) proposals.clear();
     if (diagnosticActive && ["diagnostic", "correction"].includes(result.intent)) {
       for (const p of Array.isArray(result.facts) ? result.facts : []) {
         if (p && typeof p.key === "string" && typeof p.value === "string" && typeof p.quote === "string") {
@@ -684,7 +763,7 @@ async function sendMessage(retry = null) {
     attempt.pendingNode.remove();
     $("assistant-mode").textContent = responseStatus(result);
     bubble(result.reply, false, result);
-    if (["model_unavailable", "cancelled"].includes(result.mode)) {
+    if (["model_unavailable", "model_rejected", "cancelled"].includes(result.mode)) {
       previousAttempt = attempt;
       if (!input.value) input.value = text;
     }
@@ -700,6 +779,12 @@ async function sendMessage(retry = null) {
     setError(error.name === "TimeoutError" ? "The response took too long. Your message is saved; try it again." :
       "Could not complete this response. " + error.message);
     if (error.status === 409) uncertain = true;
+    if (error.code === "vehicle_context_locked") {
+      vehicleTouched = false;
+      vehiclePending = false;
+      syncConfirmedVehicle();
+    }
+    noteSessionFailure(error);
   } finally {
     attempt.pendingNode?.remove();
     if (activeRequest === attempt) activeRequest = null;
@@ -724,7 +809,7 @@ async function stopResponse(quiet = false) {
   cancelPending = true;
   syncControls();
   try {
-    await request("/api/chat/cancel", {session: attempt.payload.session, request_id: attempt.id});
+    await request("/api/chat/cancel", {session: attempt.payload.session, generation: attempt.payload.generation, request_id: attempt.id});
   } catch {
     if (!quiet && attempt.version === conversationVersion) setError("Stopped displaying the response. The connection did not confirm cancellation; a new message will replace it.");
   } finally {
@@ -733,55 +818,103 @@ async function stopResponse(quiet = false) {
     syncControls();
   }
 }
-async function newConversation() {
+async function replaceConversation({recover = false, historyLost = false} = {}) {
   if (busy || cancelPending) return;
   busy = true;
   syncControls();
   await stopResponse(true);
   const oldSession = state?.session;
   const version = ++conversationVersion;
-  previousAttempt = null;
-  syncControls();
   try {
-    let result;
-    try {result = await request("/api/session", oldSession ? {previous_session: oldSession} : {});}
-    catch (error) {
-      if (!oldSession || error.status !== 404) throw error;
-      result = await request("/api/session", {});
+    const intent = historyLost ? "history_loss" : recover ? "recover" : "new_chat";
+    if (!transitionAttempt || transitionAttempt.intent !== intent || transitionAttempt.previous !== oldSession) {
+      const payload = recover ? recoveryPayload(state, {
+        historyLost, pending: [...pendingHazards], vehicle: vehicleDraft
+      }) : oldSession ? {previous_session: oldSession} : {};
+      if (oldSession) payload.request_id = requestId();
+      transitionAttempt = {intent, previous: oldSession, payload};
     }
+    const payload = transitionAttempt.payload;
+    const result = await request("/api/session", payload);
     if (version !== conversationVersion) return;
+    if (result?.transition) {
+      const transition = result.transition;
+      if (!["session_expired", "session_unavailable"].includes(transition.status) ||
+          !/^[a-f0-9]{48}$/.test(transition.previous_session) ||
+          transition.recoverable !== (transition.status === "session_expired")) {
+        throw new Error("The conversation change returned an unreadable recovery result. Please retry.");
+      }
+      // This is a limited handoff to an unavailable successor, not a live
+      // snapshot. Keep the visible case/draft until explicit recovery succeeds.
+      state = {...state, session: transition.previous_session};
+      transitionAttempt = null;
+      sessionIssue = {code: transition.status, recoverable: transition.recoverable};
+      uncertain = true;
+      proposals.clear();
+      if (previousAttempt) previousAttempt.reuseId = false;
+      setError();
+      renderState();
+      $("session-recovery").scrollIntoView({block: "nearest"});
+      return;
+    }
     state = result;
+    transitionAttempt = null;
+    sessionIssue = null;
+    contextResetNotice = "";
+    if (!recover) previousAttempt = null;
+    else if (previousAttempt) previousAttempt.reuseId = false;
     applyCapabilities(result);
     uncertain = false;
-    hazardPending = queuedHazard !== null;
+    reconcileHazards();
+    for (const flag of pendingHazards) queuedHazards.add(flag);
     diagnosticActive = false;
     safetyExpanded = false;
     answerKey = "";
     proposals.clear();
-    $("message").value = "";
     $("chat-options").open = false;
-    showWelcome();
+    if (!recover) {
+      $("message").value = "";
+      showWelcome();
+    }
     setError();
     renderState();
+    if (recover) $("session-recovery").scrollIntoView({block: "nearest"});
     focusComposer();
   } catch (error) {
-    if (version === conversationVersion) setError("Could not start a new conversation. Your current messages are still here. " + error.message);
+    if (version !== conversationVersion) return;
+    if (error.status && error.status < 500) transitionAttempt = null;
+    else if (transitionAttempt) transitionAttempt.uncertain = true;
+    noteSessionFailure(error);
+    setError("Could not change the conversation. Your draft, visible messages and safety reports are still here. " + error.message);
   } finally {
     busy = false;
-    const pending = queuedHazard;
-    queuedHazard = null;
     sizeComposer();
     syncControls();
-    if (pending && !state?.urgent) action("hazard", pending, "present");
+    flushHazardQueue();
   }
 }
+async function newConversation() {
+  return replaceConversation();
+}
+async function recoverSession(historyLost = false) {
+  return replaceConversation({recover: true, historyLost});
+}
 async function action(kind, key = "", value = "") {
-  if (!state) return;
-  if (busy && kind === "hazard") {
-    queuedHazard = key;
-    hazardPending = true;
-    syncControls();
+  if (!state || sessionIssue || transitionAttempt?.uncertain) return;
+  if (vehiclePending && !["hazard", "read"].includes(kind)) {
+    setError("Send a message to apply your selected vehicle before continuing the guided check.");
     return;
+  }
+  if (kind === "hazard") {
+    if (!SAFETY_FLAGS.includes(key)) return;
+    pendingHazards.add(key);
+    reconcileHazards();
+    if (reportedFlags(state).has(key)) {syncControls();return;}
+    if (busy) {
+      queuedHazards.add(key);
+      syncControls();
+      return;
+    }
   }
   if (busy || (activeRequest && kind !== "hazard")) return;
   if (kind === "hazard") {
@@ -792,12 +925,24 @@ async function action(kind, key = "", value = "") {
   syncControls();
   if (!hazardPending) setError();
   const previous = state, version = conversationVersion;
+  const payload = {session: state.session, revision: state.revision,
+    ...(kind === "read" ? {} : {generation: state.generation}), kind, question_id: key, value,
+    ...(kind === "hazard" && vehiclePending ? {vehicle: {...vehicleDraft}} : {})};
   try {
-    const updated = await request("/api/action", {session: state.session, revision: state.revision, kind, question_id: key, value});
+    const updated = await request("/api/action", payload);
     if (version !== conversationVersion || state.session !== updated.session || state.revision > updated.revision) return;
     state = updated;
+    acknowledgeVehicle(payload);
+    if (previous.generation !== updated.generation) {
+      contextResetNotice = "This conversation was reset on the server. Visible messages remain here, but earlier AI memory is unavailable. Repeat relevant details before continuing.";
+      proposals.clear();
+      diagnosticActive = false;
+      answerKey = "";
+      if (previousAttempt) previousAttempt.reuseId = false;
+    }
     uncertain = false;
-    if (state.urgent) hazardPending = false;
+    reconcileHazards();
+    if (["answer", "correct"].includes(kind) && ["make", "model", "model_year"].includes(key)) syncConfirmedVehicle();
     if (kind === "answer") {
       proposals.delete(key);
       bubble(previous.question?.options.length ? label(value) : value, true);
@@ -817,13 +962,12 @@ async function action(kind, key = "", value = "") {
   } catch (error) {
     if (version !== conversationVersion) return;
     uncertain = true;
+    noteSessionFailure(error);
     setError((hazardPending ? "Urgent report not confirmed. Do not continue the journey. Seek assistance. " : "Could not update the guided check. ") + error.message);
   } finally {
     busy = false;
-    const pending = queuedHazard;
-    queuedHazard = null;
     syncControls();
-    if (pending && !state?.urgent) action("hazard", pending, "present");
+    flushHazardQueue();
   }
 }
 
@@ -896,5 +1040,13 @@ $("hazard-form").addEventListener("submit", event => {event.preventDefault();act
 $("refresh").addEventListener("click", () => action("read"));
 $("resume").addEventListener("click", () => action("resume"));
 $("reset").addEventListener("click", newConversation);
+$("recover-session").addEventListener("click", () => recoverSession());
+$("acknowledge-history-loss").addEventListener("click", () => recoverSession(true));
+$("retry-conversation").addEventListener("click", () => {
+  if (transitionAttempt) replaceConversation({
+    recover: transitionAttempt.intent !== "new_chat",
+    historyLost: transitionAttempt.intent === "history_loss"
+  });
+});
 syncControls();
 boot();

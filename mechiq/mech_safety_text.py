@@ -94,15 +94,23 @@ def _unquote_examples(text):
     return text
 
 
-def reported_hazard(text):
-    """Return an explicitly reported current flag, or None (not an all-clear)."""
+def reported_hazards(text) -> tuple[SafetyFlag, ...]:
+    """Return all distinct explicitly reported current flags.
+
+    Contextual screening applies to every match, including statements after an
+    earlier hazard. Order follows the existing clause and pattern traversal.
+    An empty result means no report was recognized, never a safety clearance.
+    """
     if type(text) is not str:
-        return None
+        return ()
     normalized = unicodedata.normalize("NFKC", text).replace("’", "'").lower()
     normalized = _DIACRITICS.sub("", normalized.translate(_ARABIC))
     normalized = _unquote_examples(normalized)
+    reported = []
     for clause in _CLAUSES.split(normalized):
         for flag, pattern in _HAZARD:
+            if flag in reported:
+                continue
             for match in pattern.finditer(clause):
                 before, after = clause[:match.start()], clause[match.end():]
                 if _HYPOTHETICAL.search(before):
@@ -119,5 +127,12 @@ def reported_hazard(text):
                     continue
                 if _HISTORY.search(clause) and not _CURRENT.search(clause):
                     continue
-                return flag
-    return None
+                reported.append(flag)
+                break
+    return tuple(reported)
+
+
+def reported_hazard(text):
+    """Return the first recognized flag for compatibility with existing callers."""
+    flags = reported_hazards(text)
+    return flags[0] if flags else None
