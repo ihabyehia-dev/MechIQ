@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 
 from mechiq.makai_api import CaseStore, RequestError
+from mechiq.mech_chat import ChatService
+from mechiq.mech_model import OllamaProvider
 from mechiq.makai_photos import CATALOG, PHOTO_CACHE, PHOTOS, download_all, photo_bytes
 
 _ASSETS = {
@@ -35,9 +37,10 @@ def _unique_pairs(pairs):
 class MakaiServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, port=8765, photo_dir=PHOTO_CACHE):
+    def __init__(self, port=8765, photo_dir=PHOTO_CACHE, provider=None):
         super().__init__(("127.0.0.1", port), Handler)
         self.store = CaseStore()
+        self.chat = ChatService(self.store, provider)
         self.photo_dir = Path(photo_dir)
 
     @property
@@ -111,7 +114,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.headers.get_all("Origin") != ["http://" + self.server.host]):
             self._json(403, {"error": "Only same-origin local requests are accepted."})
             return
-        if self.path not in ("/api/session", "/api/action"):
+        if self.path not in ("/api/session", "/api/action", "/api/chat"):
             self._json(404, {"error": "Not found."})
             return
         try:
@@ -132,8 +135,13 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_pairs)
             if self.path == "/api/session":
                 result = self.server.store.create(payload)
+                result["model_configured"] = self.server.chat.provider is not None
+            elif self.path == "/api/chat":
+                result = self.server.chat.message(payload)
             else:
                 result = self.server.store.action(payload)
+                if payload.get("kind") == "reset":
+                    self.server.chat.clear(result["session"])
         except RequestError as exc:
             self._json(exc.status, {"error": str(exc)})
         except (ValueError, TypeError, RecursionError):
@@ -148,16 +156,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--photos", action="store_true", help="Download licensed public photos once before starting.")
+    parser.add_argument("--model", help="Explicit installed local Ollama model tag; cloud must be disabled.")
     args = parser.parse_args()
+    try:
+        provider = OllamaProvider(args.model) if args.model else None
+    except ValueError as exc:
+        parser.error(str(exc))
     if not 0 <= args.port <= 65535:
         parser.error("Port must be between 0 and 65535.")
     if args.photos:
         failed = download_all()
         if failed:
             print("Some photos are unavailable. Retry --photos later: " + ", ".join(failed), flush=True)
-    with MakaiServer(args.port) as server:
+    with MakaiServer(args.port, provider=provider) as server:
         print(f"MAKAI local research preview: http://{server.host}", flush=True)
         print("Do not deploy this development server or use while driving.", flush=True)
+        print("Optional local model: " + (args.model or "not configured; offline mode"), flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
