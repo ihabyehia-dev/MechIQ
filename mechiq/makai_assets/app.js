@@ -40,24 +40,29 @@ function railSection(title,description,nodes,action){
 function catCard(c){const card=el("article",undefined,"category-card tone-"+c.tone),title=el("h3");title.append(link(c.name+" →","/parts/category/"+c.id,"link-more"));const label=add(el("div",undefined,"cat-label"),title,el("p",c.description));card.append(photo(c.photo),label);return card;}
 function toggleSet(set,key,product,b,max){if(set.has(product.id))set.delete(product.id);else if(set.size<max)set.add(product.id);else{window.alert("Compare up to "+max+" components at a time.");return;}persistSet(key,set);counters();if(location.pathname==="/favorites"||location.pathname==="/compare"){renderRoute(false);main.focus({preventScroll:true});}else syncProductButtons();}
 function productButton(product,isCompare=false){const set=isCompare?comparisons:favorites,key=isCompare?"makai.compare.v1":"makai.favorites.v1",b=button("",()=>toggleSet(set,key,product,b,isCompare?4:data.products.length));b.dataset.product=product.id;b.dataset.toggle=isCompare?"compare":"favorite";return b;}
-function syncProductButtons(){document.querySelectorAll("[data-toggle]").forEach(b=>{const compare=b.dataset.toggle==="compare",set=compare?comparisons:favorites,on=set.has(b.dataset.product),p=productMap.get(b.dataset.product);b.textContent=compare?(on?"Added":"Compare"):(on?"♥ Saved":"♡ Save");b.classList.toggle("pressed",on);b.setAttribute("aria-pressed",String(on));b.setAttribute("aria-label",(compare?"Compare ":"Favorite ")+p.name);});}
+function syncProductButtons(){document.querySelectorAll("[data-toggle]").forEach(b=>{const compare=b.dataset.toggle==="compare",set=compare?comparisons:favorites,on=set.has(b.dataset.product),p=productMap.get(b.dataset.product);b.textContent=compare?(on?"✓ Added":"Compare"):(b.dataset.compact==="true"?(on?"♥":"♡"):(on?"♥ Saved":"♡ Save"));b.classList.toggle("pressed",on);b.setAttribute("aria-pressed",String(on));b.setAttribute("aria-label",(compare?"Compare ":"Favorite ")+p.name);});}
 function card(p){
   const c=categoryMap.get(p.category),node=el("article",undefined,"part");
   const title=el("h3");title.append(link(p.name,"/parts/"+p.id,"part-link"));
-  return add(node,photo(p.photo),el("span",c.name,"tag"),title,el("p","Fitment not verified","fine"),rowActions(productButton(p),productButton(p,true)),link("Explore component →","/parts/"+p.id,"link-more"));
+  const favorite=productButton(p);favorite.dataset.compact="true";favorite.classList.add("favorite-icon");const visual=add(el("div",undefined,"product-visual"),photo(p.photo),favorite);
+  return add(node,visual,el("span",c.name,"tag"),title,el("p","Fitment not verified","fine"),add(el("div",undefined,"product-actions"),link("Explore component →","/parts/"+p.id,"product-detail-link"),productButton(p,true)));
 }
 function componentGrid(items){const grid=el("div",undefined,"catalog-grid");grid.append(...items.map(card));return grid;}
 function empty(message){return add(el("div",undefined,"empty"),el("p",message),link("Browse all components","/parts","primary"));}
 const slides=[
-{photo:"hero",kicker:"THE FUTURE OF AUTOMOTIVE DISCOVERY",first:"BEYOND THE ",accent:"MACHINE.",description:"Explore real automotive components. Understand your vehicle. Discover a smarter approach to automotive intelligence.",primary:"Explore parts",href:"/parts"},
+{photo:"hero",kicker:"PERFORMANCE MEETS INTELLIGENCE",first:"Driven by ",accent:"passion.",description:"Everything automotive. One destination. Discover components, explore your vehicle and talk to Mech AI.",primary:"Explore collection",href:"/parts"},
 {photo:"performance",kicker:"MAKAI PERFORMANCE",first:"PRECISION BEFORE ",accent:"POWER.",description:"Get to know the systems behind performance, from engine operation to wheels and braking.",primary:"Discover performance",href:"/performance"}
 ];
 function hero(){const s=slides[heroSlide],title=el("h1",s.first);title.append(el("span",s.accent));const copy=add(el("div",undefined,"hero-copy"),el("p",s.kicker,"eyebrow"),title,el("p",s.description),rowActions(link(s.primary,s.href,"primary"),chatButton("Ask Mech AI","outline")),el("p","Educational catalog • No commercial inventory","fine"));return add(el("section",undefined,"hero"),copy,photo(s.photo,"hero-photo",true));}
 function home(){
-  const block=el("div"),banner=hero();banner.id="hero-banner";block.append(banner);
+  const block=el("div"),banner=hero();banner.id="hero-banner";
+  const promos=el("div",undefined,"promo-stack");
+  promos.append(add(el("article",undefined,"mini-promo dark-promo"),add(el("div"),el("p","MAKAI PERFORMANCE","eyebrow"),el("h2","Unleash potential."),link("Explore performance →","/performance","promo-link")),photo("turbo")),
+    add(el("article",undefined,"mini-promo blush-promo"),add(el("div"),el("p","YOUR DIGITAL GARAGE","eyebrow"),el("h2","Made for your car."),link("Add your vehicle →","/garage","promo-link")),photo("wheel")));
+  block.append(add(el("div",undefined,"hero-bento"),banner,promos));
   const dots=el("div",undefined,"dots");slides.forEach((s,i)=>{const b=button("0"+(i+1),()=>{heroSlide=i;const newHero=hero();newHero.id="hero-banner";$("hero-banner").replaceWith(newHero);dots.querySelectorAll("button").forEach((x,j)=>x.setAttribute("aria-pressed",String(i===j)));});b.setAttribute("aria-label","Show "+s.kicker);b.setAttribute("aria-pressed",String(i===heroSlide));dots.append(b);});
   block.append(add(el("div",undefined,"hero-controls"),el("span","Explore the world of MAKAI","fine"),dots));
-  const trust=el("div",undefined,"trust-strip");for(const [a,b] of [["Vehicle-first discovery","Start with your own vehicle context."],["Real component photography","Licensed illustrative examples."],["Evidence-aware diagnostics","Actual structured MechIQ interviews."]])trust.append(add(el("div",undefined,"trust-item"),el("strong",a),el("span",b)));block.append(trust);
+  const trust=el("div",undefined,"trust-strip");for(const [a,b] of [["Vehicle-first discovery","Start with your own vehicle context."],["Real component photography","Licensed illustrative examples."],["Mech AI assistance","Ask questions or start an investigation."]])trust.append(add(el("div",undefined,"trust-item"),el("strong",a),el("span",b)));block.append(trust);
   block.append(railSection("Shop by category","Find the system you want to understand.",data.categories.map(catCard),link("All parts →","/parts","link-more")));
   block.append(railSection("Discover performance","Explore the engineering behind motion.",["engine","turbo","wheel","brake-disc","shock","exhaust"].map(id=>card(productMap.get(id))),link("Explore →","/performance","link-more")));
   block.append(section("Your garage, your intelligence","",add(el("div",undefined,"callout"),add(el("div"),el("p","MECH AI / VEHICLE INTELLIGENCE","eyebrow"),el("h2","Understand what your car is telling you."),el("p","Choose your vehicle, answer relevant questions and see reported evidence, without assuming a fault.","muted"),rowActions(link("My Garage","/garage","primary"),chatButton("Talk to Mech AI","outline"))),photo("workshop"))));
@@ -93,7 +98,7 @@ function performance(){const title=el("h1","PRECISION BEFORE ");title.append(el(
 function garage(){const root=el("div");root.append(breadcrumb([["My Garage",null]]),heading("MAKAI / MY GARAGE","Your vehicle, your journey.","Prepare your vehicle's reported details. They are offered during the diagnostic interview after safety screening."));
   const form=el("form",undefined,"garage-form");form.id="garage-form";for(const [name,title,placeholder] of [["make","Manufacturer","e.g. Hyundai"],["model","Model","e.g. Sonata"],["model_year","Model year","1996"]]){const input=el("input");input.name=name;input.maxLength=name==="model_year"?4:100;input.placeholder=placeholder;input.value=vehicleDraft[name]||"";if(name==="model_year"){input.inputMode="numeric";input.pattern="[0-9]{4}";}form.append(add(el("label",title),input));}
   const submit=el("button","Use vehicle in Mech AI","primary");submit.type="submit";const note=el("p","The vehicle draft stays in this tab. No verified identity or account synchronization.","fine wide");note.id="garage-status";note.setAttribute("role","status");form.append(submit,note,button("Clear vehicle",()=>{vehicleDraft={};form.reset();form.querySelectorAll("input").forEach(i=>i.value="");vehicleLabel();note.textContent="Vehicle draft cleared.";},"outline"));
-  form.addEventListener("submit",event=>{event.preventDefault();vehicleDraft=Object.fromEntries(new FormData(form));vehicleLabel();note.textContent="Vehicle prepared. Confirm its details during the interview.";if(state?.question&&!state.question.options.length&&vehicleDraft[state.question.id])$("answer").value=vehicleDraft[state.question.id];openChat();});
+  form.addEventListener("submit",event=>{event.preventDefault();vehicleDraft=Object.fromEntries(new FormData(form));vehicleLabel();note.textContent="Vehicle prepared. Confirm its details during the interview.";diagnosticActive=true;if(state?.question&&!state.question.options.length&&vehicleDraft[state.question.id])$("answer").value=vehicleDraft[state.question.id];openChat();});
   const intro=add(el("div",undefined,"info-box"),photo("workshop"),el("h3","Vehicle workspace"),el("p","Maintenance history, multiple vehicles and durable diagnostic records are planned. This release stores only the current tab's vehicle draft."));root.append(add(el("div",undefined,"garage-layout"),form,intro));return root;
 }
 function vehicleLabel(){$("vehicle-label").textContent=[vehicleDraft.make,vehicleDraft.model,vehicleDraft.model_year].filter(Boolean).join(" ")||"Select vehicle ›";}
@@ -102,13 +107,13 @@ function compare(){const root=el("div");root.append(breadcrumb([["Compare",null]
   const table=el("table",undefined,"compare-table"),thead=el("thead"),first=el("tr");first.append(el("th","Component"));for(const p of list)first.append(add(el("th"),photo(p.photo),link(p.name,"/parts/"+p.id,"link-more"),productButton(p,true)));thead.append(first);table.append(thead);
   const tbody=el("tbody");for(const [label,get] of [["System",p=>categoryMap.get(p.category).name],["Function",p=>p.description],["Fitment factors",p=>p.fitment],["Compatibility",()=>"Not verified"],["Commercial data",()=>"Not available"]]){const tr=el("tr");tr.append(el("th",label));for(const p of list)tr.append(el("td",get(p)));tbody.append(tr);}table.append(tbody);root.append(add(el("div",undefined,"compare-wrap"),table));return root;
 }
-function about(){return add(el("div"),breadcrumb([["About MAKAI",null]]),heading("ENGINEERED WITH INTELLIGENCE","Beyond the machine.","MAKAI combines automotive discovery and structured diagnostics in an educational research prototype."),add(el("div",undefined,"callout"),add(el("div"),el("h2","Mech AI, built on MechIQ."),el("p","The real Python engine asks adaptive questions, screens reported hazards and displays evidence. This release is rule-based, not a language model. It cannot certify roadworthiness, confirm component failure, verify fitment or sell parts.","muted"),rowActions(link("Read image credits","/credits","outline"),link("Open diagnostics","/diagnostics","primary"))),photo("workshop")));}
+function about(){return add(el("div"),breadcrumb([["About MAKAI",null]]),heading("ENGINEERED WITH INTELLIGENCE","Beyond the machine.","MAKAI combines automotive discovery and structured diagnostics in an educational research prototype."),add(el("div",undefined,"callout"),add(el("div"),el("h2","Mech AI, built on MechIQ."),el("p","The real Python engine asks adaptive questions, screens reported hazards and displays evidence. The structured engine can be used alone, or with an explicitly configured local language model. It cannot certify roadworthiness, confirm component failure, verify fitment or sell parts.","muted"),rowActions(link("Read image credits","/credits","outline"),link("Open diagnostics","/diagnostics","primary"))),photo("workshop")));}
 function credits(){const root=el("div");root.append(breadcrumb([["Photo credits",null]]),heading("MAKAI / IMAGE PROVENANCE","Photography & licenses","Photographs are sourced from Wikimedia Commons and installed locally on request. Images may be resized by Wikimedia and cropped in the interface; no endorsement is implied."));const list=el("div",undefined,"credit-list");for(const p of data.photos){const src=el("a","Original photograph");src.href=p.source;src.target="_blank";src.rel="noopener noreferrer";const lic=el("a",p.license);lic.href=p.license_url;lic.target="_blank";lic.rel="noopener noreferrer";list.append(add(el("div",undefined,"credit-item"),el("strong",p.file),el("p",p.author,"fine"),add(el("div",undefined,"actions"),src,lic)));}root.append(list);return root;}
-function diagnosticPage(){return add(el("div"),breadcrumb([["Diagnostics",null]]),heading("MAKAI / MECH AI","Intelligent investigation","A real structured interview, active reported evidence and bounded inspection guidance."),el("div",undefined,"diagnostic-slot"));}
+function diagnosticPage(){return add(el("div"),breadcrumb([["Diagnostics",null]]),heading("MAKAI / MECH AI","Your automotive intelligence.","Ask automotive questions, or investigate a vehicle concern with evidence-aware diagnostics."),el("div",undefined,"diagnostic-slot"));}
 function navigate(href){if(!ready)return;const target=new URL(href,location.origin);if(target.origin!==location.origin)return;if(target.pathname+target.search===location.pathname+location.search)return;window.history.pushState({},"",target.pathname+target.search);renderRoute(true);}
 function renderRoute(focus=true){
   const path=location.pathname;
-  if(dialog.open)dialog.close();
+  if(dialog.open)dismissCompact(false);
   $("chat-home").append(dialog);dialog.classList.remove("full");
   document.body.classList.toggle("diagnostics-page",path==="/diagnostics");
   let view,title;
@@ -139,152 +144,215 @@ window.addEventListener("popstate",()=>{if(ready)renderRoute(true);});
 $("global-search").addEventListener("submit",e=>{e.preventDefault();navigate("/search?q="+encodeURIComponent($("global-query").value.trim()));});
 $("mobile-menu").addEventListener("click",()=>{const open=$("primary-nav").classList.toggle("open");$("mobile-menu").setAttribute("aria-expanded",String(open));});
 async function boot(){try{const response=await fetch("/catalog.json",{cache:"no-store"});if(!response.ok)throw Error("Catalog unavailable");data=await response.json();productMap=new Map(data.products.map(p=>[p.id,p]));categoryMap=new Map(data.categories.map(c=>[c.id,c]));photoMap=new Map(data.photos.map(p=>[p.id,p]));restoreSet("makai.favorites.v1",favorites,data.products.length);restoreSet("makai.compare.v1",comparisons,4);ready=true;renderRoute(false);}catch(error){main.replaceChildren(heading("MAKAI","Unable to load the catalog","Reload the page or restart the local server."));}}
-const dialog = $("chat");
-let state = null;
-let busy = false;
-let uncertain = false;
-let hazardPending = false;
-let queuedHazard = null;
-let vehicleDraft = {};
-let opener = null;
-const label = value => String(value).replaceAll("_"," ");
-function bubble(text, user=false) {
-  $("history").append(el("p",text,user ? "bubble user" : "bubble"));
-  $("history").scrollTop = $("history").scrollHeight;
+const dialog=$("chat");
+let state=null,busy=false,chatBusy=false,uncertain=false,hazardPending=false,queuedHazard=null;
+let diagnosticActive=false,modelConfigured=false,vehicleDraft={},opener=null,restoreFocus=false,answerKey="";
+const proposals=new Map();
+const label=value=>String(value).replaceAll("_"," ");
+function bubble(text,user=false,source=null){
+  const feed=$("chat-feed"),nearBottom=feed.scrollHeight-feed.scrollTop-feed.clientHeight<100;
+  const node=el("p",text,user?"bubble user":"bubble");
+  if(source==="https://www.nhtsa.gov/vehicle-safety/tires"){
+    const a=el("a","NHTSA tire safety");a.href=source;a.target="_blank";a.rel="noopener noreferrer";node.append(document.createTextNode(" "),a);
+  }
+  $("history").append(node);
+  if(nearBottom||user)feed.scrollTop=feed.scrollHeight;
 }
-async function request(path, payload) {
-  const response = await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),cache:"no-store",signal:AbortSignal.timeout(8000)});
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "Request failed.");
+async function request(path,payload,timeout=8000){
+  const response=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),cache:"no-store",signal:AbortSignal.timeout(timeout)});
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error||"Request failed.");
   return result;
 }
-function fields(target, values) {
+function fields(target,values){
   target.replaceChildren();
-  Object.entries(values).forEach(([key,value])=>target.append(el("dt",label(key)),el("dd",value===null ? "Unknown" : String(value))));
+  Object.entries(values).forEach(([key,value])=>target.append(el("dt",label(key)),el("dd",value===null?"Unknown":String(value))));
 }
-function syncControls() {
-  const locked = busy || uncertain || hazardPending || !state || state.urgent;
+function urgentBanner(){
+  const urgent=hazardPending||state?.urgent;
+  const banner=$("urgent-banner");
+  banner.hidden=!urgent;
+  if(urgent)banner.textContent=state?.urgent?"Urgent vehicle indicator reported. Do not continue the journey. Seek qualified assistance, or emergency services if there is immediate danger.":"Urgent report pending. Do not continue the journey. Seek assistance; do not wait for the assistant.";
+}
+function syncControls(){
+  const locked=busy||chatBusy||uncertain||hazardPending||!state||state.urgent;
   $("answer-form").querySelectorAll("input,button").forEach(n=>n.disabled=locked);
   $("choices").querySelectorAll("button").forEach(n=>n.disabled=locked);
-  $("resume").disabled=locked;
-  $("reset").disabled=locked;
-  $("refresh").disabled=busy || !state;
-  $("hazard-form").querySelectorAll("select,button").forEach(n=>n.disabled=!state || state.urgent || queuedHazard !== null);
+  $("proposals").querySelectorAll("button").forEach(n=>n.disabled=locked);
+  $("resume").disabled=locked;$("reset").disabled=locked;$("start-diagnostic").disabled=locked;
+  document.querySelectorAll("[data-prompt]").forEach(n=>n.disabled=locked);
+  $("message-form").querySelector("button").disabled=locked;
+  $("refresh").disabled=busy||chatBusy||!state;
+  $("hazard-form").querySelectorAll("select,button").forEach(n=>n.disabled=!state||state.urgent||queuedHazard!==null);
+  $("message-status").textContent=chatBusy?"Mech AI is responding…":"Enter to send · Shift+Enter for a new line";
+  urgentBanner();
 }
-function renderState() {
-  if (!state) return;
-  const q = state.question;
-  $("question").textContent = q ? q.prompt : state.message;
-  $("question").dataset.questionId = q ? q.id : "";
-  if (!q && state.possible_areas.length) {
+function renderProposals(q){
+  const panel=$("proposals");panel.replaceChildren();
+  if(!diagnosticActive||state.urgent){panel.hidden=true;return;}
+  const candidates=[...proposals.values()].filter(p=>
+    (q&&p.key===q.id&&p.value.length<=q.limit&&(!q.options.length||q.options.includes(p.value)))||
+    (p.correction&&Object.hasOwn(state.answers,p.key)&&state.answers[p.key]!==p.value));
+  const remaining=[...proposals.values()].filter(p=>!Object.hasOwn(state.answers,p.key));
+  panel.hidden=!candidates.length&&!remaining.length;
+  if(panel.hidden)return;
+  panel.append(el("p","Suggested from your message — confirm before use","fine"));
+  for(const p of candidates){
+    const kind=p.correction&&Object.hasOwn(state.answers,p.key)?"correct":"answer";
+    const line=add(el("div",undefined,"proposal-row"),el("span",label(p.key)+": "+label(p.value)),button(kind==="correct"?"Confirm correction":"Use this answer",()=>action(kind,p.key,p.value),"soft-button"));
+    line.append(el("small","From: "+p.quote,"fine"));panel.append(line);
+  }
+  if(!candidates.length&&remaining.length)panel.append(el("p",remaining.length+" suggested details will be offered when relevant after safety screening.","fine"));
+  panel.append(button("Clear suggestions",()=>{proposals.clear();renderProposals(q);syncControls();},"text-button"));
+}
+function renderState(){
+  if(!state)return;
+  const q=state.question;
+  if(state.urgent)diagnosticActive=true;
+  $("diagnostic-intro").hidden=diagnosticActive;
+  $("question").hidden=!diagnosticActive;
+  $("question").textContent=q?q.prompt:state.message;
+  $("question").dataset.questionId=q&&diagnosticActive?q.id:"";
+  if(!q&&state.possible_areas.length){
     $("question").append(el("h3","Possible inspection areas","advisory-title"));
-    const areas = el("ul",undefined,"advisory-list");
-    areas.append(...state.possible_areas.map(area=>el("li",area)));
-    $("question").append(areas);
+    const areas=el("ul",undefined,"advisory-list");areas.append(...state.possible_areas.map(area=>el("li",area)));$("question").append(areas);
   }
   $("choices").replaceChildren();
-  $("answer-form").hidden = !q || q.options.length>0;
-  if (q) {
-    if (q.options.length) {
-      q.options.forEach(value=>{
-        const button=el("button",label(value));
-        button.type="button";
-        button.addEventListener("click",()=>action("answer",q.id,value));
-        $("choices").append(button);
-      });
-    } else {
+  $("answer-form").hidden=!diagnosticActive||!q||q.options.length>0;
+  if(q&&diagnosticActive){
+    if(q.options.length){
+      q.options.forEach(value=>{const b=button(label(value),()=>action("answer",q.id,value));$("choices").append(b);});
+    }else{
       $("answer").maxLength=q.limit;
-      $("answer").value=vehicleDraft[q.id] || "";
+      if(answerKey!==q.id)$("answer").value=vehicleDraft[q.id]||"";
     }
   }
+  answerKey=q?.id||"";
   fields($("context"),Object.fromEntries(Object.entries(state.answers).filter(([key])=>["make","model","model_year","market","powertrain","engine","transmission","mileage","description","category"].includes(key))));
   $("areas").replaceChildren(...state.possible_areas.map(area=>el("li",area)));
-  $("result-note").textContent=state.message || "No advisory yet. Continue the structured interview.";
+  $("result-note").textContent=state.message||"No advisory yet. Ask a question or start a structured investigation.";
   $("evidence-count").textContent="("+state.evidence.length+")";
-  fields($("evidence"),Object.fromEntries(state.evidence.map(item=>[item.key.replace(/^interview\./,""),item.validity==="unknown" ? "Unknown · user report" : item.value+" · user report"])));
-  if (state.urgent) $("chat-error").textContent=state.message;
-  syncControls();
+  fields($("evidence"),Object.fromEntries(state.evidence.map(item=>[item.key.replace(/^interview\./,""),item.validity==="unknown"?"Unknown · user report":item.value+" · user report"])));
+  if(state.urgent)$("chat-error").textContent=state.message;
+  renderProposals(q);syncControls();
 }
-async function openChat(event) {
-  if (!dialog.open) {
-    opener=event?.currentTarget || document.activeElement;
-    dialog.showModal();
-    $("close-chat").focus();
+function dismissCompact(returnFocus=true){
+  if(!dialog.open)return;
+  restoreFocus=returnFocus;dialog.close();
+}
+async function openChat(event){
+  if(!dialog.open){
+    opener=event?.currentTarget||document.activeElement;
+    restoreFocus=false;dialog.show();$("message").focus();
   }
-  if (state || busy) return;
-  busy=true;
-  $("chat-error").textContent="";
-  syncControls();
-  try {
+  if(state){renderState();return;}
+  if(busy)return;
+  busy=true;$("chat-error").textContent="";syncControls();
+  try{
     state=await request("/api/session",{});
-    bubble("Welcome to Mech AI. I use a structured, rule-based interview. First, let's establish safety.");
+    modelConfigured=state.model_configured===true;
+    $("assistant-mode").textContent=modelConfigured?"Local model configured · unverified answers":"Offline knowledge · structured diagnostics";
+    bubble("Hi, I'm Mech AI. Ask me about your vehicle, automotive components or maintenance. If you're experiencing a problem, we can investigate it together.");
     renderState();
-  } catch(error) {
-    $("chat-error").textContent="Could not start a local case. "+error.message+" Minimize and reopen to retry.";
-  } finally {busy=false;syncControls();}
+  }catch(error){$("chat-error").textContent="Could not start a local case. "+error.message+" Minimize and reopen to retry.";}
+  finally{busy=false;syncControls();}
 }
-async function action(kind,key="",value="") {
-  if (!state) return;
-  if (busy && kind==="hazard") {
-    queuedHazard=key;
-    hazardPending=true;
-    $("chat-error").textContent="Urgent indicator reported. Do not continue the journey. Seek qualified assistance or emergency services if in immediate danger. The report will be sent when the current request ends.";
-    syncControls();
-    return;
+function currentComponent(){
+  const path=location.pathname==="/diagnostics"?lastPage.split("?")[0]:location.pathname;
+  const id=path.startsWith("/parts/")?path.slice(7):"";
+  return productMap?.has(id)?id:"";
+}
+async function sendMessage(){
+  const input=$("message"),text=input.value.trim();
+  if(!text||!state||busy||chatBusy||uncertain||hazardPending||state.urgent)return;
+  const q=state.question,normalized=text.toLowerCase().replace(/[.!?]+$/,"").trim();
+  if(diagnosticActive&&q?.options.length){
+    let choice=q.options.find(value=>value===normalized||label(value)===normalized);
+    if(!choice&&q.options.includes("unknown")&&["not sure","i don't know","i dont know","unsure"].includes(normalized))choice="unknown";
+    if(choice){input.value="";await action("answer",q.id,choice);return;}
   }
-  if (busy) return;
-  if (kind==="hazard") {
+  const sentState=state;
+  chatBusy=true;input.value="";$("chat-error").textContent="";bubble(text,true);syncControls();
+  try{
+    const result=await request("/api/chat",{session:sentState.session,revision:sentState.revision,text,component:currentComponent(),active:diagnosticActive},75000);
+    if(state.session!==sentState.session||state.revision>result.state.revision||(state.urgent&&!result.state.urgent)||(hazardPending&&!result.state.urgent))return;
+    state=result.state;
+    if(state.urgent)hazardPending=false;
+    if(["diagnostic","correction","safety"].includes(result.intent))diagnosticActive=true;
+    if(result.intent==="safety")proposals.clear();
+    if(result.intent==="diagnostic"||result.intent==="correction"){
+      for(const p of result.facts)proposals.set(p.key,{...p,correction:result.intent==="correction"});
+    }
+    const mode=result.mode==="local_model"?"Local model · unverified general explanations":result.mode==="model_unavailable"?"Local model unavailable":result.mode==="safety"?"Safety stop · deterministic engine":"Offline knowledge · structured diagnostics";
+    $("assistant-mode").textContent=mode;bubble(result.reply,false,result.source);
+    if(result.mode==="model_unavailable"&&!input.value)input.value=text;
+    renderState();
+  }catch(error){
+    uncertain=true;if(!input.value)input.value=text;
+    $("chat-error").textContent="Message not confirmed. Refresh the case before retrying. If there is a hazard, use the urgent report control. "+error.message;
+  }finally{chatBusy=false;syncControls();}
+}
+async function action(kind,key="",value=""){
+  if(!state)return;
+  if(busy&&kind==="hazard"){
+    queuedHazard=key;hazardPending=true;
+    $("chat-error").textContent="Urgent indicator reported. Do not continue the journey. Seek assistance. The report will be sent when the current request ends.";
+    syncControls();return;
+  }
+  if(busy||(chatBusy&&kind!=="hazard"))return;
+  if(kind==="hazard"){
     hazardPending=true;
     $("chat-error").textContent="Potentially serious hazard reported. Do not continue the journey. Seek qualified assistance or emergency services if in immediate danger.";
-  } else if (kind!=="read" && (uncertain || hazardPending || state.urgent)) return;
-  busy=true;
-  syncControls();
-  if (!hazardPending) $("chat-error").textContent="";
+  }else if(kind!=="read"&&(uncertain||hazardPending||state.urgent))return;
+  busy=true;syncControls();if(!hazardPending)$("chat-error").textContent="";
   const previous=state;
-  try {
+  try{
     const updated=await request("/api/action",{session:state.session,revision:state.revision,kind,question_id:key,value});
-    state=updated;
-    uncertain=false;
-    if (state.urgent) hazardPending=false;
-    if (kind==="reset") {
-      $("history").replaceChildren();
-      bubble("New case. Complete a fresh safety check.");
-    } else if (kind==="answer") {
-      if (previous.question) bubble(previous.question.prompt);
-      bubble(previous.question?.options.length ? label(value) : value,true);
-    } else if (kind==="resume") bubble("Rechecking parking and reported safety indicators.");
-    else if (kind==="hazard") bubble("Urgent indicator reported: "+label(key),true);
-    else if (kind==="read" && updated.revision!==previous.revision) bubble("Refreshed the active case. The current question and evidence reflect the server state.");
-    if (!hazardPending && !state.urgent) $("chat-error").textContent="";
-    if (hazardPending) $("chat-error").textContent="Urgent report not confirmed by server. Do not continue; retry the urgent report and seek assistance.";
+    if(state.session!==updated.session||state.revision>updated.revision)return;
+    state=updated;uncertain=false;if(state.urgent)hazardPending=false;
+    if(kind==="reset"){
+      $("history").replaceChildren();$("message").value="";proposals.clear();diagnosticActive=false;answerKey="";
+      $("assistant-mode").textContent=modelConfigured?"Local model configured · unverified answers":"Offline knowledge · structured diagnostics";
+      bubble("New conversation. What can I help you with?");
+    }else if(kind==="answer"){
+      diagnosticActive=true;proposals.delete(key);
+      if(previous.question)bubble(previous.question.prompt);
+      bubble(previous.question?.options.length?label(value):value,true);
+    }else if(kind==="correct"){
+      proposals.clear();diagnosticActive=true;bubble("Correction confirmed: "+label(key)+" = "+value,true);
+    }else if(kind==="resume"){diagnosticActive=true;proposals.clear();bubble("Rechecking parking and reported safety indicators.");}
+    else if(kind==="hazard"){diagnosticActive=true;proposals.clear();bubble("Urgent indicator reported: "+label(key),true);}
+    else if(kind==="read"&&updated.revision!==previous.revision){proposals.clear();bubble("Refreshed the active case. Current evidence reflects the server state.");}
+    if(!hazardPending&&!state.urgent)$("chat-error").textContent="";
+    if(hazardPending)$("chat-error").textContent="Urgent report not confirmed by server. Do not continue; retry the urgent report and seek assistance.";
     renderState();
-  } catch(error) {
+  }catch(error){
     uncertain=true;
-    $("chat-error").textContent=(hazardPending ? "Urgent report not confirmed. Do not continue the journey. Seek assistance. " : "Action not confirmed. Refresh the case before proceeding. ")+error.message;
-  } finally {
-    busy=false;
-    const pending=queuedHazard;
-    queuedHazard=null;
-    syncControls();
-    if (pending && !state.urgent) action("hazard",pending,"present");
+    $("chat-error").textContent=(hazardPending?"Urgent report not confirmed. Do not continue the journey. Seek assistance. ":"Action not confirmed. Refresh the case before proceeding. ")+error.message;
+  }finally{
+    busy=false;const pending=queuedHazard;queuedHazard=null;syncControls();
+    if(pending&&!state.urgent)action("hazard",pending,"present");
   }
 }
-document.querySelectorAll("[data-chat]").forEach(button=>button.addEventListener("click",openChat));
-$("close-chat").addEventListener("click",()=>{if(location.pathname==="/diagnostics")navigate(lastPage);else dialog.close();});
-dialog.addEventListener("close",()=>{if(!dialog.open&&opener?.isConnected&&location.pathname!=="/diagnostics")opener.focus();});
-$("expand").addEventListener("click",()=>{
-  if(location.pathname==="/diagnostics"){navigate(lastPage);openChat();}else navigate("/diagnostics");
+document.querySelectorAll("[data-chat]").forEach(b=>b.addEventListener("click",openChat));
+$("close-chat").addEventListener("click",()=>{if(location.pathname==="/diagnostics")navigate(lastPage);else dismissCompact();});
+dialog.addEventListener("close",()=>{if(!dialog.open&&restoreFocus&&opener?.isConnected&&location.pathname!=="/diagnostics")opener.focus();restoreFocus=false;});
+document.addEventListener("pointerdown",event=>{
+  if(dialog.open&&location.pathname!=="/diagnostics"&&!event.composedPath().includes(dialog)&&!event.target.closest?.("[data-chat]"))dismissCompact(false);
+},true);
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"&&dialog.open&&location.pathname!=="/diagnostics"){event.preventDefault();dismissCompact();}
 });
-$("answer-form").addEventListener("submit",event=>{
-  event.preventDefault();
-  if(state?.question) action("answer",state.question.id,$("answer").value);
-});
-$("unknown").addEventListener("click",()=>{if(state?.question) action("answer",state.question.id,"unknown");});
+dialog.addEventListener("cancel",event=>{event.preventDefault();if(location.pathname!=="/diagnostics")dismissCompact();});
+$("expand").addEventListener("click",()=>{if(location.pathname==="/diagnostics"){navigate(lastPage);openChat();}else navigate("/diagnostics");});
+$("start-diagnostic").addEventListener("click",()=>{diagnosticActive=true;bubble("Let's start with safety and work through your reported observations.");renderState();});
+document.querySelectorAll("[data-prompt]").forEach(b=>b.addEventListener("click",()=>{$("message").value=b.dataset.prompt;sendMessage();}));
+$("message-form").addEventListener("submit",event=>{event.preventDefault();sendMessage();});
+$("message").addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.isComposing){event.preventDefault();sendMessage();}});
+$("answer-form").addEventListener("submit",event=>{event.preventDefault();if(state?.question&&diagnosticActive)action("answer",state.question.id,$("answer").value);});
+$("unknown").addEventListener("click",()=>{if(state?.question&&diagnosticActive)action("answer",state.question.id,"unknown");});
 $("hazard-form").addEventListener("submit",event=>{event.preventDefault();action("hazard",$("hazard").value,"present");});
 $("refresh").addEventListener("click",()=>action("read"));
 $("resume").addEventListener("click",()=>action("resume"));
-$("reset").addEventListener("click",()=>{
-  if(confirm("Discard this nonurgent case and start a fresh safety screen?")) action("reset");
-});
-syncControls();
-boot();
+$("reset").addEventListener("click",()=>{if(confirm("Discard this nonurgent conversation and start a fresh case?"))action("reset");});
+syncControls();boot();
