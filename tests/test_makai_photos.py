@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import MagicMock
 
 from mechiq.makai_photos import CATALOG, PHOTOS, download_all, photo_bytes, urls, valid_jpeg
 
@@ -36,7 +36,7 @@ class PhotoTests(unittest.TestCase):
 
     def test_download_uses_fixed_manifest_and_reuses_cache(self):
         with tempfile.TemporaryDirectory() as folder:
-            opener = Mock()
+            opener = MagicMock()
             response = opener.open.return_value.__enter__.return_value
             response.headers.get_content_type.return_value = "image/jpeg"
             response.read.return_value = b"\xff\xd8\xff\x00\xff\xd9"
