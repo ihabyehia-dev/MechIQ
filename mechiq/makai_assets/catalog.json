@@ -326,13 +326,13 @@
     },
     {
       "id": "starter",
-      "file": "MOTOR STARTER.jpg",
-      "author": "Nadinviki",
-      "license": "CC BY-SA 4.0",
-      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
-      "alt": "Example starter motor photograph",
-      "width": 330,
-      "source": "https://commons.wikimedia.org/wiki/File:MOTOR_STARTER.jpg"
+      "file": "Automobile starter.JPG",
+      "author": "Willdre",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "alt": "Automobile starter motor with solenoid",
+      "width": 0,
+      "source": "https://commons.wikimedia.org/wiki/File:Automobile_starter.JPG"
     },
     {
       "id": "alternator",

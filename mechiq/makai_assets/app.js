@@ -31,14 +31,14 @@ function section(title,description,content,action){return add(el("section",undef
 function railSection(title,description,nodes,action){
   const rail=el("div",undefined,"rail");rail.tabIndex=0;rail.setAttribute("aria-label",title);rail.append(...nodes);
   const controls=el("div",undefined,"scroll-controls");
-  const move=sign=>rail.scrollBy({left:sign*Math.max(180,rail.clientWidth*.8),behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+  const move=sign=>rail.scrollBy({left:sign*Math.max(180,rail.clientWidth*.8),behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
   const prev=button("←",()=>move(-1),"arrow-button"),next=button("→",()=>move(1),"arrow-button");
   prev.setAttribute("aria-label","Previous "+title);next.setAttribute("aria-label","Next "+title);controls.append(prev,next);
   const group=add(el("div",undefined,"scroll-controls"),...(action?[action]:[]),controls);
   return section(title,description,rail,group);
 }
-function catCard(c){const card=el("article",undefined,"category-card tone-"+c.tone),label=add(el("div",undefined,"cat-label"),el("h3",c.name),el("p",c.description));card.append(photo(c.photo),link(c.name+" →","/parts/category/"+c.id,"link-more"),label);label.querySelector("h3").hidden=true;return card;}
-function toggleSet(set,key,product,b,max){if(set.has(product.id))set.delete(product.id);else if(set.size<max)set.add(product.id);else{window.alert("Compare up to "+max+" components at a time.");return;}persistSet(key,set);counters();if(location.pathname==="/favorites"||location.pathname==="/compare")renderRoute(false);else syncProductButtons();}
+function catCard(c){const card=el("article",undefined,"category-card tone-"+c.tone),title=el("h3");title.append(link(c.name+" →","/parts/category/"+c.id,"link-more"));const label=add(el("div",undefined,"cat-label"),title,el("p",c.description));card.append(photo(c.photo),label);return card;}
+function toggleSet(set,key,product,b,max){if(set.has(product.id))set.delete(product.id);else if(set.size<max)set.add(product.id);else{window.alert("Compare up to "+max+" components at a time.");return;}persistSet(key,set);counters();if(location.pathname==="/favorites"||location.pathname==="/compare"){renderRoute(false);main.focus({preventScroll:true});}else syncProductButtons();}
 function productButton(product,isCompare=false){const set=isCompare?comparisons:favorites,key=isCompare?"makai.compare.v1":"makai.favorites.v1",b=button("",()=>toggleSet(set,key,product,b,isCompare?4:data.products.length));b.dataset.product=product.id;b.dataset.toggle=isCompare?"compare":"favorite";return b;}
 function syncProductButtons(){document.querySelectorAll("[data-toggle]").forEach(b=>{const compare=b.dataset.toggle==="compare",set=compare?comparisons:favorites,on=set.has(b.dataset.product),p=productMap.get(b.dataset.product);b.textContent=compare?(on?"Added":"Compare"):(on?"♥ Saved":"♡ Save");b.classList.toggle("pressed",on);b.setAttribute("aria-pressed",String(on));b.setAttribute("aria-label",(compare?"Compare ":"Favorite ")+p.name);});}
 function card(p){
@@ -47,7 +47,7 @@ function card(p){
   return add(node,photo(p.photo),el("span",c.name,"tag"),title,el("p","Fitment not verified","fine"),rowActions(productButton(p),productButton(p,true)),link("Explore component →","/parts/"+p.id,"link-more"));
 }
 function componentGrid(items){const grid=el("div",undefined,"catalog-grid");grid.append(...items.map(card));return grid;}
-function empty(message,href="/parts"){return add(el("div",undefined,"empty"),el("p",message),link("Browse all components","/parts","primary"));}
+function empty(message){return add(el("div",undefined,"empty"),el("p",message),link("Browse all components","/parts","primary"));}
 const slides=[
 {photo:"hero",kicker:"THE FUTURE OF AUTOMOTIVE DISCOVERY",first:"BEYOND THE ",accent:"MACHINE.",description:"Explore real automotive components. Understand your vehicle. Discover a smarter approach to automotive intelligence.",primary:"Explore parts",href:"/parts"},
 {photo:"performance",kicker:"MAKAI PERFORMANCE",first:"PRECISION BEFORE ",accent:"POWER.",description:"Get to know the systems behind performance, from engine operation to wheels and braking.",primary:"Discover performance",href:"/performance"}

@@ -22,11 +22,24 @@ def run():
                     page.goto("http://" + server.host + "/?utm_source=chatgpt.com")
                     expect(page.locator("h1")).to_contain_text("BEYOND THE")
                     expect(page.locator("#hero-banner img")).to_be_visible()
-                    assert page.locator("#hero-banner img").evaluate("e => e.complete && e.naturalWidth > 0")
+                    page.wait_for_function("document.querySelector('#hero-banner img').complete && document.querySelector('#hero-banner img').naturalWidth > 0")
+                    # Verify that all installed public photographs decode in Chromium.
+                    photo_status = page.evaluate("""async () => {
+                        const catalog = await (await fetch('/catalog.json')).json();
+                        return Promise.all(catalog.photos.map(async photo => {
+                            const image = new Image();
+                            image.src = '/photos/' + photo.id + '.jpg';
+                            try { await image.decode(); return [photo.id, image.naturalWidth > 0]; }
+                            catch { return [photo.id, false]; }
+                        }));
+                    }""")
+                    assert all(ok for _, ok in photo_status), photo_status
                     page.screenshot(path=str(output / "desktop-home.png"), full_page=True)
                     page.get_by_role("link", name="Shop Parts", exact=True).click()
                     expect(page).to_have_url("http://" + server.host + "/parts")
                     expect(page.locator(".part")).to_have_count(15)
+                    page.locator("#catalog img").evaluate_all("images => images.forEach(i => i.loading = 'eager')")
+                    page.wait_for_function("Array.from(document.querySelectorAll('#catalog img')).every(i => i.complete && i.naturalWidth > 0)")
                     page.screenshot(path=str(output / "desktop-parts.png"), full_page=True)
                     page.locator("#search").fill("turbo")
                     expect(page.locator(".part")).to_have_count(1)
@@ -46,23 +59,27 @@ def run():
                     expect(page.locator(".part")).to_have_count(2)
                     page.reload()
                     expect(page.locator(".part")).to_have_count(2)
+                    page.screenshot(path=str(output / "desktop-category.png"), full_page=True)
                     page.locator("#global-query").fill("alternator")
                     page.get_by_role("button", name="Search", exact=True).click()
                     expect(page.locator(".part")).to_have_count(1)
                     expect(page.locator("h1")).to_have_text("Search results")
+                    page.screenshot(path=str(output / "desktop-search.png"), full_page=True)
                     page.go_back()
                     expect(page.locator(".part")).to_have_count(2)
-                    page.get_by_role("link", name="Performance", exact=True).click()
+                    page.locator("#primary-nav").get_by_role("link", name="Performance", exact=True).click()
                     expect(page.locator("h1")).to_contain_text("PRECISION BEFORE")
                     page.screenshot(path=str(output / "desktop-performance.png"), full_page=True)
                     page.get_by_role("link", name="My Garage", exact=True).first.click()
                     expect(page.locator("#garage-form")).to_be_visible()
+                    page.screenshot(path=str(output / "desktop-garage.png"), full_page=True)
 
                     page.locator("#garage-form input[name=make]").fill("Example")
                     page.locator("#garage-form input[name=model]").fill("Synthetic")
                     page.locator("#garage-form input[name=model_year]").fill("1996")
                     page.get_by_role("button", name="Use vehicle in Mech AI").click()
                     expect(page.locator("#chat")).to_be_visible()
+                    page.screenshot(path=str(output / "desktop-chat.png"))
 
                     def question(key):
                         expect(page.locator("#question")).to_have_attribute("data-question-id", key)
@@ -122,6 +139,7 @@ def run():
                     mobile.screenshot(path=str(output / "mobile-home.png"), full_page=True)
                     mobile.locator("#mobile-menu").click()
                     expect(mobile.locator("#primary-nav")).to_be_visible()
+                    mobile.screenshot(path=str(output / "mobile-menu.png"))
                     mobile.get_by_role("link", name="Shop Parts", exact=True).click()
                     expect(mobile.locator(".part")).to_have_count(15)
                     assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth")
