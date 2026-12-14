@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" role="img" aria-labelledby="title">
+<title id="title">Original automotive technical illustration</title>
+<defs><linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#60758d"/><stop offset=".48" stop-color="#263b55"/><stop offset="1" stop-color="#0b1119"/></linearGradient><radialGradient id="glow"><stop stop-color="#4584cf" stop-opacity=".28"/><stop offset="1" stop-color="#4584cf" stop-opacity="0"/></radialGradient><pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#35506e" stroke-opacity=".24"/></pattern></defs>
+<rect x="32" y="35" width="736" height="402" fill="url(#grid)"/><ellipse cx="410" cy="308" rx="386" ry="138" fill="url(#glow)"/>
+<path d="M52 379H748M80 104H720M80 98V110M720 98V110" stroke="#4d739b" stroke-opacity=".6" fill="none"/>
+<path d="M73 310L92 264 178 237 244 172Q292 127 400 130Q472 128 533 188L586 240 684 260Q731 270 741 308L727 343 659 348Q647 285 594 285Q537 285 524 350H270Q260 285 202 285Q142 285 130 348L84 341Z" fill="url(#metal)" stroke="#95b6dc" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M250 178Q294 143 396 144L402 222 208 227ZM414 144Q470 145 526 197L550 226 419 221Z" fill="#0b1422" stroke="#7797ba" stroke-width="2"/>
+<path d="M83 286L176 258 562 248 688 277M271 329L526 330M410 226L413 320M555 230L568 268M454 253L487 253" fill="none" stroke="#6c9bc9" stroke-width="2"/>
+<path d="M102 270L166 254 153 271 102 280ZM692 278L720 286 729 298 695 294Z" fill="#91caff" stroke="#badbff"/>
+<g fill="#0b1017" stroke="#7798ba" stroke-width="3"><circle cx="201" cy="342" r="54"/><circle cx="592" cy="342" r="54"/></g>
+<g fill="#253b54" stroke="#9bb8d8" stroke-width="2"><circle cx="201" cy="342" r="34"/><circle cx="592" cy="342" r="34"/></g>
+<g stroke="#9bb8d8" stroke-width="3"><path d="M201 310V374M169 342H233M178 319L224 365M178 365L224 319M592 310V374M560 342H624M569 319L615 365M569 365L615 319"/></g>
+<g fill="#83b9f4"><circle cx="201" cy="342" r="8"/><circle cx="592" cy="342" r="8"/></g>
+<path d="M200 397V420H593V397M191 420H210M584 420H602M405 119V82H631" fill="none" stroke="#76b4ff" stroke-width="1.2"/>
+<g font-family="system-ui,sans-serif" font-size="12" fill="#a9c7e7" letter-spacing="2"><text x="350" y="443">CHASSIS / 01</text><text x="640" y="86">BODY</text><text x="54" y="55">MAKAI / CONCEPT</text></g>
+</svg>
