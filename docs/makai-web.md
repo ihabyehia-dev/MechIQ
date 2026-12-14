@@ -1,4 +1,4 @@
-# MAKAI raspberry marketplace and Mech AI
+# MAKAI carbon marketplace and conversational Mech AI
 
 MAKAI is the consumer platform; Mech AI is its automotive assistant; MechIQ
 remains the evidence and safety engine. This is a local research preview,
@@ -47,7 +47,7 @@ See https://ollama.com/library/qwen2.5 .
 The app connects only to 127.0.0.1:11434, rejects cloud-tagged models, checks
 installed local GGUF metadata and never pulls a model automatically. A trusted
 local daemon with cloud disabled is required; loopback alone cannot prove
-that another process never forwards data. No provider is enabled by default.
+that another process never forwards data. No provider is enabled by default. Set MAKAI_MODEL to an explicit installed local tag if you prefer not to repeat --model on every launch.
 The model integration is experimental and requires real-model evaluation.
 
 ## Conversation behavior and safety
@@ -82,14 +82,11 @@ The model integration is experimental and requires real-model evaluation.
 
 ## Visual system and navigation
 
-White, raspberry #D62557, blush #FCE9EF, charcoal #171717 and neutral
-surfaces replace the previous blue marketplace direction. The lowercase
-wordmark is an experimental styling of MAKAI. The homepage uses a large
+Carbon #111418, graphite #252B33, steel, off-white #F4F5F7 and racing orange #F97316 replace the previous raspberry design. Dark photographic sections contrast with light catalog pages. The uppercase wordmark and compact card geometry emphasize an industrial automotive identity. The homepage uses a large
 photographic campaign, compact performance and garage promotions, and
 scrollable product/category collections. Dedicated product cards separate
 the favorite control from comparison and detail navigation. The chat has a
-persistent multiline composer, optional quick responses and explicit safety
-controls. System fonts keep the preview dependency-free; a licensed custom
+persistent multiline composer. A fresh chat shows one welcome statement and the composer, with no automatic questionnaire or suggestion cards. The Safety header control opens explicit reporting on request; relevant diagnostic messages activate the existing structured interview. A typed exact option, or `Answer: …` for an active free-text question, confirms the user’s own report. Vehicle preparation alone does not initiate a diagnostic interview. System fonts keep the preview dependency-free; a licensed custom
 font and expanded studio photography remain future design work.
 
 The existing real URL routes, browser history, query strings, search,
@@ -116,9 +113,7 @@ specifications are fabricated. See catalog.json and /credits for provenance.
 - NHTSA tire guidance: https://www.nhtsa.gov/vehicle-safety/tires
   supports the narrow offline tire-pressure explanation.
 
-The user-selected raspberry marketplace direction guides the original
-composition. The earlier reference design page was unavailable for direct
-inspection; no competitor artwork or layout is copied. Full visual audit,
+The owner’s carbon, steel and racing-orange directive guides the original composition. No competitor artwork or layout is copied. MDN dialog accessibility guidance (https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Roles/dialog_role) informs focus and explicit dismissal. Ollama structured-output documentation informs the validated nonstreaming response boundary; tokens are not streamed before validation. A missing hero photo is explicitly labeled and uses MAKAI’s original technical illustration instead. Full visual audit,
 additional authoritative knowledge sources, semantic evaluation, multiple
 vehicle persistence, fitment data and production architecture remain pending.
 
@@ -131,3 +126,7 @@ runs the real website with the default offline assistant and takes screenshots
 of desktop and mobile pages. Actual local-model quality and latency require
 separate manual evaluation with installed weights. Passing CI does not
 establish visual quality or automotive diagnostic validity.
+
+## V2 milestone boundaries
+
+This milestone replaces the color system and initial chat interaction, and improves conversational instructions and explicit local model configuration. No account system, commercial checkout, provider dispatch, BLATA request storage, or production database has been implemented in this milestone. Those require separately tested persistence, authorization, and service workflows. Real installed-model evaluation and a visual screenshot review remain necessary. The application remains loopback-only.

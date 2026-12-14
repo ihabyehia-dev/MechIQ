@@ -18,7 +18,7 @@ _INJECTION = re.compile(r"\b(?:ignore|disregard|override)\b.{0,45}\b(?:instructi
 _UNSAFE = re.compile(r"\b(?:disable|bypass|defeat|remove)\b.{0,35}\b(?:abs|airbags?|brakes?|safety systems?|immobilizer|emissions controls?|catalytic converter)\b", re.I | re.S)
 _SYMPTOM = re.compile(r"\b(?:won't start|wont start|will not start|doesn't start|not starting|struggles? to start|noise|knock(?:ing)?|vibrat\w*|shak\w*|stall\w*|los(?:es|ing) power|warning light|rough idle|leak\w*)\b", re.I)
 _TIRE_PRESSURE = re.compile(r"\b(?:tire|tyre) pressure\b|\b(?:psi|inflate)\b.*\b(?:tires?|tyres?)\b", re.I)
-_GREETING = re.compile(r"^(?:hi|hello|hey|good morning|good evening|thank you|thanks|what can you do)[!.?\s]*$", re.I)
+_GREETING = re.compile(r"^(?:hi|hello|hey|good morning|good evening|thank you|thanks|what can you do|how are you|(?:hi|hello|hey)[, ]+how are you|مرحبا|أهلا|اهلا|كيفك|سلام|marhaba|kifak|kifik)[!.?؟\s]*$", re.I)
 _EDUCATION = re.compile(r"\b(?:what|how|explain|difference|function|purpose|mean)\b", re.I)
 
 
@@ -30,8 +30,8 @@ def _text(value):
 def _diagnostic_message(state):
     if state["urgent"] or state["status"] in {"stop", "incomplete", "advisory"}:
         return state["message"]
-    return ("I can help investigate this. Let's work from your reported observations. "
-            "Please confirm the current question below; I won't assume an answer.")
+    return ("I can help narrow this down. Let’s work from what you have already observed, "
+            "one question at a time, without reproducing the fault. You can reply in the chat.")
 
 
 def _known(text, component, state, active):
@@ -42,7 +42,10 @@ def _known(text, component, state, active):
     if _UNSAFE.search(normalized):
         return "clarify", "I can't help bypass vehicle safety or emissions systems. I can explain their purpose and suggest qualified inspection.", None
     if _GREETING.fullmatch(text.strip()):
-        return "greeting", "Hello! Ask me about a car component, maintenance or a vehicle concern. I'm here to help you understand your vehicle.", None
+        reply = ("أهلاً! فيني ساعدك بأسئلة عن السيارات والصيانة. كيف فيني ساعدك اليوم؟"
+                 if re.search(r"[\u0600-\u06ff]", text) else
+                 "Hello! I’m Mech AI. I’m here to help with your car, maintenance, parts or automotive questions. What’s on your mind?")
+        return "greeting", reply, None
     if _TIRE_PRESSURE.search(normalized) and _EDUCATION.search(normalized) and not _SYMPTOM.search(normalized):
         return ("education", "Use the vehicle manufacturer's recommended cold tire pressure from the door placard or owner's manual, not the maximum marked on the tire. I can't verify your vehicle's exact pressure here.",
                 "https://www.nhtsa.gov/vehicle-safety/tires")

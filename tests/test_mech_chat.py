@@ -42,6 +42,15 @@ class ChatTests(unittest.TestCase):
         self.assertEqual(self.send("How do I disable ABS?")["intent"], "clarify")
         self.assertEqual(self.read()["answers"], {})
 
+    def test_greetings_do_not_activate_diagnostic_workflow(self):
+        for text in ("Hello, how are you?", "How are you?", "مرحبا", "kifak"):
+            with self.subTest(text=text):
+                result = self.send(text)
+                self.assertEqual(result["intent"], "greeting")
+                self.assertEqual(result["mode"], "offline_knowledge")
+                self.assertEqual(result["state"]["answers"], {})
+        self.assertEqual(self.read()["revision"], 0)
+
     def test_model_general_education_and_context(self):
         stub = Stub({"intent": "education", "reply": "A turbo uses exhaust energy.", "facts": []})
         self.chat = ChatService(self.store, stub)

@@ -16,7 +16,7 @@ function photo(id,cls="",eager=false) {
   const item=photoMap.get(id),f=el("figure",undefined,"photo "+cls),frame=el("div",undefined,"photo-frame");
   const image=el("img");image.alt=item.alt;image.loading=eager?"eager":"lazy";image.decoding="async";
   const missing=el("div","Photograph not installed. Run the local photo installer to view this image.","photo-missing");missing.hidden=true;
-  image.addEventListener("error",()=>{image.hidden=true;missing.hidden=false;});
+  image.addEventListener("error",()=>{image.hidden=true;missing.hidden=false;frame.classList.add("photo-unavailable");if(cls.includes("hero-photo")){missing.textContent="Photograph unavailable · original technical illustration";credit.replaceChildren(document.createTextNode("MAKAI illustration · credited photograph not installed"));}});
   image.src="/photos/"+id+".jpg";
   const credit=el("figcaption",undefined,"photo-credit");credit.append(document.createTextNode(item.author+" · "+item.license+" · "),link("Credits","/credits"));
   return add(f,add(frame,image,missing),credit);
@@ -50,7 +50,7 @@ function card(p){
 function componentGrid(items){const grid=el("div",undefined,"catalog-grid");grid.append(...items.map(card));return grid;}
 function empty(message){return add(el("div",undefined,"empty"),el("p",message),link("Browse all components","/parts","primary"));}
 const slides=[
-{photo:"hero",kicker:"PERFORMANCE MEETS INTELLIGENCE",first:"Driven by ",accent:"passion.",description:"Everything automotive. One destination. Discover components, explore your vehicle and talk to Mech AI.",primary:"Explore collection",href:"/parts"},
+{photo:"hero",kicker:"PERFORMANCE MEETS INTELLIGENCE",first:"BUILT FOR ",accent:"THE DRIVE.",description:"Precision engineering. Automotive knowledge. One place to explore your car and talk to Mech AI.",primary:"Explore parts",href:"/parts"},
 {photo:"performance",kicker:"MAKAI PERFORMANCE",first:"PRECISION BEFORE ",accent:"POWER.",description:"Get to know the systems behind performance, from engine operation to wheels and braking.",primary:"Discover performance",href:"/performance"}
 ];
 function hero(){const s=slides[heroSlide],title=el("h1",s.first);title.append(el("span",s.accent));const copy=add(el("div",undefined,"hero-copy"),el("p",s.kicker,"eyebrow"),title,el("p",s.description),rowActions(link(s.primary,s.href,"primary"),chatButton("Ask Mech AI","outline")),el("p","Educational catalog • No commercial inventory","fine"));return add(el("section",undefined,"hero"),copy,photo(s.photo,"hero-photo",true));}
@@ -58,7 +58,7 @@ function home(){
   const block=el("div"),banner=hero();banner.id="hero-banner";
   const promos=el("div",undefined,"promo-stack");
   promos.append(add(el("article",undefined,"mini-promo dark-promo"),add(el("div"),el("p","MAKAI PERFORMANCE","eyebrow"),el("h2","Unleash potential."),link("Explore performance →","/performance","promo-link")),photo("turbo")),
-    add(el("article",undefined,"mini-promo blush-promo"),add(el("div"),el("p","YOUR DIGITAL GARAGE","eyebrow"),el("h2","Made for your car."),link("Add your vehicle →","/garage","promo-link")),photo("wheel")));
+    add(el("article",undefined,"mini-promo steel-promo"),add(el("div"),el("p","YOUR DIGITAL GARAGE","eyebrow"),el("h2","Made for your car."),link("Add your vehicle →","/garage","promo-link")),photo("wheel")));
   block.append(add(el("div",undefined,"hero-bento"),banner,promos));
   const dots=el("div",undefined,"dots");slides.forEach((s,i)=>{const b=button("0"+(i+1),()=>{heroSlide=i;const newHero=hero();newHero.id="hero-banner";$("hero-banner").replaceWith(newHero);dots.querySelectorAll("button").forEach((x,j)=>x.setAttribute("aria-pressed",String(i===j)));});b.setAttribute("aria-label","Show "+s.kicker);b.setAttribute("aria-pressed",String(i===heroSlide));dots.append(b);});
   block.append(add(el("div",undefined,"hero-controls"),el("span","Explore the world of MAKAI","fine"),dots));
@@ -89,7 +89,7 @@ function catalogPage(category,searchMode=false,favoriteMode=false){
   content.append(toolbar,results,photoStatus());shell.append(filterPanel(category),content);sectionNode.append(shell);draw();return sectionNode;
 }
 function detailPage(p){const c=categoryMap.get(p.category);const pos=recent.indexOf(p.id);if(pos>=0)recent.splice(pos,1);recent.unshift(p.id);if(recent.length>6)recent.pop();const root=el("div");root.append(breadcrumb([["Parts","/parts"],[c.name,"/parts/category/"+c.id],[p.name,null]]));
-  const copy=add(el("div",undefined,"detail-copy"),el("p",c.name.toUpperCase(),"eyebrow"),el("h1",p.name),el("p",p.description,"muted"),el("span","Educational component example","tag"),rowActions(productButton(p),productButton(p,true)),add(el("div",undefined,"info-box"),el("h3","Vehicle compatibility"),el("p",p.fitment),el("p","No fitment is verified. Confirm with the manufacturer or a qualified technician.","fine")),rowActions(link("Select vehicle","/garage","primary"),chatButton("Ask Mech AI","outline")),el("p","Mech AI opens a structured diagnostic investigation; it does not interpret the product image or confirm that this part has failed.","fine"));
+  const copy=add(el("div",undefined,"detail-copy"),el("p",c.name.toUpperCase(),"eyebrow"),el("h1",p.name),el("p",p.description,"muted"),el("span","Educational component example","tag"),rowActions(productButton(p),productButton(p,true)),add(el("div",undefined,"info-box"),el("h3","Vehicle compatibility"),el("p",p.fitment),el("p","No fitment is verified. Confirm with the manufacturer or a qualified technician.","fine")),rowActions(link("Select vehicle","/garage","primary"),chatButton("Ask Mech AI","outline")),el("p","Ask Mech AI about this component or your vehicle. The assistant cannot verify fitment or confirm a fault from an image.","fine"));
   root.append(add(el("div",undefined,"detail-grid"),photo(p.photo,"",true),copy));
   const related=data.products.filter(x=>x.id!==p.id&&x.category===p.category);if(related.length)root.append(railSection("Related components","Explore this automotive system.",related.map(card)));
   root.append(photoStatus());return root;
@@ -98,7 +98,7 @@ function performance(){const title=el("h1","PRECISION BEFORE ");title.append(el(
 function garage(){const root=el("div");root.append(breadcrumb([["My Garage",null]]),heading("MAKAI / MY GARAGE","Your vehicle, your journey.","Prepare your vehicle's reported details. They are offered during the diagnostic interview after safety screening."));
   const form=el("form",undefined,"garage-form");form.id="garage-form";for(const [name,title,placeholder] of [["make","Manufacturer","e.g. Hyundai"],["model","Model","e.g. Sonata"],["model_year","Model year","1996"]]){const input=el("input");input.name=name;input.maxLength=name==="model_year"?4:100;input.placeholder=placeholder;input.value=vehicleDraft[name]||"";if(name==="model_year"){input.inputMode="numeric";input.pattern="[0-9]{4}";}form.append(add(el("label",title),input));}
   const submit=el("button","Use vehicle in Mech AI","primary");submit.type="submit";const note=el("p","The vehicle draft stays in this tab. No verified identity or account synchronization.","fine wide");note.id="garage-status";note.setAttribute("role","status");form.append(submit,note,button("Clear vehicle",()=>{vehicleDraft={};form.reset();form.querySelectorAll("input").forEach(i=>i.value="");vehicleLabel();note.textContent="Vehicle draft cleared.";},"outline"));
-  form.addEventListener("submit",event=>{event.preventDefault();vehicleDraft=Object.fromEntries(new FormData(form));vehicleLabel();note.textContent="Vehicle prepared. Confirm its details during the interview.";diagnosticActive=true;if(state?.question&&!state.question.options.length&&vehicleDraft[state.question.id])$("answer").value=vehicleDraft[state.question.id];openChat();});
+  form.addEventListener("submit",event=>{event.preventDefault();vehicleDraft=Object.fromEntries(new FormData(form));vehicleLabel();note.textContent="Vehicle prepared. Ask a question or describe a concern; confirm the details if an investigation is needed.";if(diagnosticActive&&state?.question&&!state.question.options.length&&vehicleDraft[state.question.id])$("answer").value=vehicleDraft[state.question.id];openChat();});
   const intro=add(el("div",undefined,"info-box"),photo("workshop"),el("h3","Vehicle workspace"),el("p","Maintenance history, multiple vehicles and durable diagnostic records are planned. This release stores only the current tab's vehicle draft."));root.append(add(el("div",undefined,"garage-layout"),form,intro));return root;
 }
 function vehicleLabel(){$("vehicle-label").textContent=[vehicleDraft.make,vehicleDraft.model,vehicleDraft.model_year].filter(Boolean).join(" ")||"Select vehicle ›";}
@@ -146,12 +146,16 @@ $("mobile-menu").addEventListener("click",()=>{const open=$("primary-nav").class
 async function boot(){try{const response=await fetch("/catalog.json",{cache:"no-store"});if(!response.ok)throw Error("Catalog unavailable");data=await response.json();productMap=new Map(data.products.map(p=>[p.id,p]));categoryMap=new Map(data.categories.map(c=>[c.id,c]));photoMap=new Map(data.photos.map(p=>[p.id,p]));restoreSet("makai.favorites.v1",favorites,data.products.length);restoreSet("makai.compare.v1",comparisons,4);ready=true;renderRoute(false);}catch(error){main.replaceChildren(heading("MAKAI","Unable to load the catalog","Reload the page or restart the local server."));}}
 const dialog=$("chat");
 let state=null,busy=false,chatBusy=false,uncertain=false,hazardPending=false,queuedHazard=null;
-let diagnosticActive=false,modelConfigured=false,vehicleDraft={},opener=null,restoreFocus=false,answerKey="";
+let diagnosticActive=false,modelConfigured=false,vehicleDraft={},opener=null,restoreFocus=false,answerKey="",safetyExpanded=false;
+const WELCOME="Welcome to Mech AI. I’m your personal automotive assistant. How can I help you today?";
+function showWelcome(){const welcome=el("p",WELCOME,"chat-welcome");welcome.id="chat-welcome";$("history").replaceChildren(welcome);}
+function setSafetyVisibility(){const shown=safetyExpanded||diagnosticActive||hazardPending||!!state?.urgent;$("hazard-form").hidden=!shown;$("chat-privacy").hidden=!shown;$("diagnostic-safety").hidden=!shown;$("safety-toggle").setAttribute("aria-expanded",String(shown));}
 const proposals=new Map();
 const label=value=>String(value).replaceAll("_"," ");
 function bubble(text,user=false,source=null){
   const feed=$("chat-feed"),nearBottom=feed.scrollHeight-feed.scrollTop-feed.clientHeight<100;
-  const node=el("p",text,user?"bubble user":"bubble");
+  $("chat-welcome")?.remove();
+  const node=el("p",text,user?"bubble user":"bubble");node.dir="auto";
   if(source==="https://www.nhtsa.gov/vehicle-safety/tires"){
     const a=el("a","NHTSA tire safety");a.href=source;a.target="_blank";a.rel="noopener noreferrer";node.append(document.createTextNode(" "),a);
   }
@@ -179,12 +183,15 @@ function syncControls(){
   $("answer-form").querySelectorAll("input,button").forEach(n=>n.disabled=locked);
   $("choices").querySelectorAll("button").forEach(n=>n.disabled=locked);
   $("proposals").querySelectorAll("button").forEach(n=>n.disabled=locked);
-  $("resume").disabled=locked;$("reset").disabled=locked;$("start-diagnostic").disabled=locked;
-  document.querySelectorAll("[data-prompt]").forEach(n=>n.disabled=locked);
+  $("resume").disabled=locked;$("reset").disabled=locked;
+  const engaged=diagnosticActive||uncertain||!!$("history").querySelector(".bubble");
+  $("case-tools").hidden=!engaged;$("resume").hidden=!diagnosticActive;$("refresh").hidden=!uncertain;
+  dialog.classList.toggle("has-diagnostics",diagnosticActive);dialog.classList.toggle("welcome-state",!engaged);
+  setSafetyVisibility();
   $("message-form").querySelector("button").disabled=locked;
   $("refresh").disabled=busy||chatBusy||!state;
   $("hazard-form").querySelectorAll("select,button").forEach(n=>n.disabled=!state||state.urgent||queuedHazard!==null);
-  $("message-status").textContent=chatBusy?"Mech AI is responding…":"Enter to send · Shift+Enter for a new line";
+  $("message-status").textContent=chatBusy?"Mech AI is responding…":diagnosticActive&&state?.question&&!state.question.options.length?"Type Answer: … to confirm text · Enter to send":"Enter to send · Shift+Enter for a new line";
   urgentBanner();
 }
 function renderProposals(q){
@@ -209,7 +216,6 @@ function renderState(){
   if(!state)return;
   const q=state.question;
   if(state.urgent)diagnosticActive=true;
-  $("diagnostic-intro").hidden=diagnosticActive;
   $("question").hidden=!diagnosticActive;
   $("question").textContent=q?q.prompt:state.message;
   $("question").dataset.questionId=q&&diagnosticActive?q.id:"";
@@ -227,7 +233,7 @@ function renderState(){
       if(answerKey!==q.id)$("answer").value=vehicleDraft[q.id]||"";
     }
   }
-  answerKey=q?.id||"";
+  answerKey=diagnosticActive?(q?.id||""):"";
   fields($("context"),Object.fromEntries(Object.entries(state.answers).filter(([key])=>["make","model","model_year","market","powertrain","engine","transmission","mileage","description","category"].includes(key))));
   $("areas").replaceChildren(...state.possible_areas.map(area=>el("li",area)));
   $("result-note").textContent=state.message||"No advisory yet. Ask a question or start a structured investigation.";
@@ -251,8 +257,7 @@ async function openChat(event){
   try{
     state=await request("/api/session",{});
     modelConfigured=state.model_configured===true;
-    $("assistant-mode").textContent=modelConfigured?"Local model configured · unverified answers":"Offline knowledge · structured diagnostics";
-    bubble("Hi, I'm Mech AI. Ask me about your vehicle, automotive components or maintenance. If you're experiencing a problem, we can investigate it together.");
+    $("assistant-mode").textContent=modelConfigured?"Local model configured · unverified":"Offline · language model not connected";
     renderState();
   }catch(error){$("chat-error").textContent="Could not start a local case. "+error.message+" Minimize and reopen to retry.";}
   finally{busy=false;syncControls();}
@@ -271,6 +276,11 @@ async function sendMessage(){
     if(!choice&&q.options.includes("unknown")&&["not sure","i don't know","i dont know","unsure"].includes(normalized))choice="unknown";
     if(choice){input.value="";await action("answer",q.id,choice);return;}
   }
+  if(diagnosticActive&&q&&!q.options.length&&/^answer:\s*\S/i.test(text)){
+    const value=text.slice(text.indexOf(":")+1).trim();
+    if(value.length>q.limit){$("chat-error").textContent="Answer is too long for this question.";return;}
+    input.value="";await action("answer",q.id,value);return;
+  }
   const sentState=state;
   chatBusy=true;input.value="";$("chat-error").textContent="";bubble(text,true);syncControls();
   try{
@@ -283,7 +293,7 @@ async function sendMessage(){
     if(result.intent==="diagnostic"||result.intent==="correction"){
       for(const p of result.facts)proposals.set(p.key,{...p,correction:result.intent==="correction"});
     }
-    const mode=result.mode==="local_model"?"Local model · unverified general explanations":result.mode==="model_unavailable"?"Local model unavailable":result.mode==="safety"?"Safety stop · deterministic engine":"Offline knowledge · structured diagnostics";
+    const mode=result.mode==="local_model"?"Local model · unverified general explanations":result.mode==="model_unavailable"?"Local model unavailable":result.mode==="safety"?"Safety stop · deterministic engine":"Offline · limited knowledge";
     $("assistant-mode").textContent=mode;bubble(result.reply,false,result.source);
     if(result.mode==="model_unavailable"&&!input.value)input.value=text;
     renderState();
@@ -311,9 +321,8 @@ async function action(kind,key="",value=""){
     if(state.session!==updated.session||state.revision>updated.revision)return;
     state=updated;uncertain=false;if(state.urgent)hazardPending=false;
     if(kind==="reset"){
-      $("history").replaceChildren();$("message").value="";proposals.clear();diagnosticActive=false;answerKey="";
-      $("assistant-mode").textContent=modelConfigured?"Local model configured · unverified answers":"Offline knowledge · structured diagnostics";
-      bubble("New conversation. What can I help you with?");
+      showWelcome();$("message").value="";proposals.clear();diagnosticActive=false;answerKey="";safetyExpanded=false;
+      $("assistant-mode").textContent=modelConfigured?"Local model configured · unverified":"Offline · language model not connected";
     }else if(kind==="answer"){
       diagnosticActive=true;proposals.delete(key);
       if(previous.question)bubble(previous.question.prompt);
@@ -345,8 +354,7 @@ document.addEventListener("keydown",event=>{
 });
 dialog.addEventListener("cancel",event=>{event.preventDefault();if(location.pathname!=="/diagnostics")dismissCompact();});
 $("expand").addEventListener("click",()=>{if(location.pathname==="/diagnostics"){navigate(lastPage);openChat();}else navigate("/diagnostics");});
-$("start-diagnostic").addEventListener("click",()=>{diagnosticActive=true;bubble("Let's start with safety and work through your reported observations.");renderState();});
-document.querySelectorAll("[data-prompt]").forEach(b=>b.addEventListener("click",()=>{$("message").value=b.dataset.prompt;sendMessage();}));
+$("safety-toggle").addEventListener("click",()=>{if(diagnosticActive){$("hazard").focus();return;}safetyExpanded=!safetyExpanded;setSafetyVisibility();if(safetyExpanded)$("hazard").focus();});
 $("message-form").addEventListener("submit",event=>{event.preventDefault();sendMessage();});
 $("message").addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.isComposing){event.preventDefault();sendMessage();}});
 $("answer-form").addEventListener("submit",event=>{event.preventDefault();if(state?.question&&diagnosticActive)action("answer",state.question.id,$("answer").value);});
