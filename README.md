@@ -1,10 +1,20 @@
-# MechIQ
+# MAKAI / MechIQ
 
-**Intelligent Diagnostics. Smarter Repairs.**
+**MAKAI — Engineered with Intelligence.**
+
+MAKAI is the automotive web platform, Mech AI is the assistant, and MechIQ is the underlying research engine.
 
 An experimental, evidence-grounded automotive diagnostic agent. MechIQ aims to organize symptoms, vehicle context, diagnostic trouble codes and read-only measurements into prioritized, explainable diagnostic hypotheses.
 
 > **Development status:** interactive research prototype. No validated diagnostic engine, vehicle connection, or repair recommendation system is available yet.
+
+## Try the MAKAI local web preview
+
+```sh
+python -m mechiq.makai_web
+```
+
+Open http://127.0.0.1:8765. This local-only research preview includes a demonstration component catalog and a structured Mech AI interview connected to the real engine. It does not use an LLM, sell parts, or establish vehicle roadworthiness. See [web preview documentation](docs/makai-web.md).
 
 ## Try the local interview
 

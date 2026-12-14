@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="MAKAI automotive research preview, powered by MechIQ.">
+<title>MAKAI | Beyond the Machine</title>
+<link rel="stylesheet" href="/styles.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="header">
+  <a class="logo" href="#home" aria-label="Makai home">MAK<span>AI</span><small> / 01</small></a>
+  <nav aria-label="Main navigation"><a href="#parts">Parts</a><a href="#performance">Performance</a><a href="#garage">Garage</a><button type="button" data-chat>Diagnostics</button><a href="#about">About</a></nav>
+  <button class="outline head-ai" type="button" data-chat>Ask Mech AI <span aria-hidden="true">↗</span></button>
+</header>
+<main id="main">
+  <section class="hero" id="home">
+    <div class="hero-copy"><p class="eyebrow"><span class="dot"></span> AUTOMOTIVE INTELLIGENCE / LOCAL PREVIEW</p>
+      <h1>BEYOND THE<br><em>MACHINE.</em></h1>
+      <p>Understand what moves you. Explore automotive systems, discover components and investigate vehicle concerns with Mech AI.</p>
+      <div class="actions"><a class="primary" href="#parts">Explore parts <span aria-hidden="true">↗</span></a><button type="button" class="outline" data-chat>Talk to Mech AI</button></div>
+      <p class="fine">Research preview · No live inventory · No confirmed diagnoses</p>
+    </div>
+    <div class="hero-art"><img src="/hero.svg" alt="Original technical line illustration of a sports car"><span class="art-label">FIG. 01 / SYSTEMS IN MOTION</span></div>
+  </section>
+  <div class="strip"><span>01 / DISCOVER</span><span>02 / UNDERSTAND</span><span>03 / INVESTIGATE</span></div>
+  <section class="section" id="parts">
+    <p class="eyebrow">01 / MAKAI PARTS</p><h2>Built around the machine.</h2>
+    <p class="muted">Explore an educational demonstration catalog. These are component types, not products for sale. Fitment is not verified.</p>
+    <div class="filters"><label>Find a component <input id="search" type="search" placeholder="Engine, brakes, wheels…" maxlength="100"></label>
+      <label>System <select id="category"><option value="all">All systems</option><option>Engine</option><option>Exhaust</option><option>Wheels &amp; tires</option><option>Brakes</option><option>Suspension</option><option>Electrical</option><option>Drivetrain</option><option>Maintenance</option></select></label>
+      <label class="check"><input type="checkbox" id="saved-only"> Favorites only</label></div>
+    <p id="count" class="fine" role="status"></p><div id="catalog" class="catalog"></div>
+    <noscript>JavaScript is required for catalog search and the diagnostic assistant.</noscript>
+  </section>
+  <section class="section split" id="performance">
+    <div><p class="eyebrow">02 / MAKAI PERFORMANCE</p><h2>Precision before power.</h2><p class="muted">Understand the systems behind performance. Fitment, safe operation and professional inspection come first.</p></div>
+    <div class="actions"><button class="outline" type="button" id="performance-filter">Explore engine components</button><button class="outline" type="button" id="brake-filter">Explore braking systems</button></div>
+  </section>
+  <section class="section split" id="garage">
+    <div><p class="eyebrow">03 / MAKAI GARAGE</p><h2>Start with your vehicle.</h2><p class="muted">Prepare your vehicle details for the current tab. Mech AI will offer them when it reaches the vehicle questions, after its safety screen. This does not verify fitment.</p></div>
+    <form id="garage-form" class="garage-form">
+      <label>Make<input name="make" maxlength="100" placeholder="e.g. Hyundai"></label>
+      <label>Model<input name="model" maxlength="100" placeholder="e.g. Sonata"></label>
+      <label>Model year<input name="model_year" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="1996"></label>
+      <button class="primary" type="submit">Use vehicle in Mech AI</button>
+      <p id="garage-status" class="fine" role="status"></p>
+    </form>
+  </section>
+  <section class="section split" id="about"><div><p class="eyebrow">04 / MECH AI</p><h2>Intelligence with restraint.</h2><p class="muted">Adaptive, structured questions. Reported observations. Clear uncertainty. Mech AI currently uses the MechIQ rule-based research engine, not a language model. It never confirms a failed part or certifies a vehicle as safe to drive.</p></div><button type="button" class="primary" data-chat>Start an investigation ↗</button></section>
+</main>
+<footer><a class="logo" href="#home">MAK<span>AI</span></a><p>ENGINEERED WITH INTELLIGENCE.</p><p>Local research prototype · No external services</p></footer>
+<dialog id="part-dialog" aria-labelledby="part-title"><div class="dialog-head"><p class="eyebrow">COMPONENT EXPLORER</p><button type="button" class="outline" id="close-part">Close</button></div><h2 id="part-title"></h2><p id="part-description"></p><p class="fine">Illustrative component type. No price, inventory, supplier or fitment data available.</p><button type="button" id="part-save" class="outline"></button></dialog>
+<button type="button" class="launcher" id="launcher" data-chat aria-haspopup="dialog"><span class="dot"></span> Ask Mech AI <span aria-hidden="true">↗</span></button>
+<dialog id="chat" aria-labelledby="chat-title">
+  <div class="chat-head"><div><p class="eyebrow">MAKAI / DIAGNOSTICS</p><h2 id="chat-title">Mech AI<span class="blue">.</span></h2><p class="fine">Rule-based research mode</p></div><div class="chat-tools"><button type="button" id="expand" class="outline" aria-pressed="false">Expand</button><button type="button" id="close-chat" class="outline">Minimize</button></div></div>
+  <p class="safety-note">Do not use while driving. If there is immediate danger, seek emergency assistance. Only report prior observations; do not reproduce a fault.</p>
+  <div class="workspace">
+    <aside class="side"><h3>Vehicle &amp; context</h3><dl id="context"></dl><p class="fine">Reported details, not verified identity.</p></aside>
+    <div class="conversation"><div id="history" class="history" role="log" aria-live="polite"></div>
+      <p id="chat-error" class="error" role="alert"></p>
+      <div id="question" class="question" aria-live="polite"></div>
+      <form id="answer-form" hidden><label for="answer">Your answer</label><div class="answer-row"><input id="answer" autocomplete="off" required><button class="primary" type="submit">Send</button></div><button type="button" id="unknown" class="text-button">Not sure</button></form>
+      <div id="choices" class="choices"></div>
+      <div class="case-tools"><button type="button" id="refresh" class="text-button">Refresh case</button><button type="button" id="resume" class="text-button">Recheck safety</button><button type="button" id="reset" class="text-button">New case</button></div>
+    </div>
+    <aside class="side"><h3>Inspection &amp; evidence</h3><p id="result-note" class="fine">No advisory yet.</p><ul id="areas"></ul><details><summary>Reported evidence <span id="evidence-count"></span></summary><dl id="evidence"></dl></details></aside>
+  </div>
+  <form id="hazard-form" class="hazard"><label for="hazard">Report an urgent indicator now</label><select id="hazard"><option value="fire_or_smoke">Fire or smoke</option><option value="braking_loss">Loss of braking</option><option value="steering_loss">Loss of steering</option><option value="critical_oil_pressure">Critical oil-pressure warning</option><option value="overheating_warning">Overheating warning</option></select><button type="submit" class="danger">Report and stop</button></form>
+  <p class="fine privacy">Case lives in local server memory; reloading loses access to this tab's case. No LLM, verified repair database, account or vehicle connection. Free text is recorded, not interpreted for hazards.</p>
+</dialog>
+</body>
+</html>

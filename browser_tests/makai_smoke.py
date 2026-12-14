@@ -1,0 +1,114 @@
+"""Real Chromium smoke test, separate from dependency-free unit tests."""
+from pathlib import Path
+from threading import Thread
+
+from playwright.sync_api import expect, sync_playwright
+from mechiq.makai_web import MakaiServer
+
+
+def run():
+    output = Path("browser-results")
+    output.mkdir(exist_ok=True)
+    with MakaiServer(0) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                try:
+                    page = browser.new_page(viewport={"width": 1440, "height": 1000})
+                    errors = []
+                    page.on("pageerror", lambda error: errors.append(str(error)))
+                    page.goto("http://" + server.host)
+                    expect(page.locator("h1")).to_contain_text("BEYOND THE")
+                    expect(page.locator(".part")).to_have_count(14)
+                    page.screenshot(path=str(output / "desktop-home.png"), full_page=True)
+                    page.locator("#search").fill("turbo")
+                    expect(page.locator(".part")).to_have_count(1)
+                    page.get_by_role("button", name="Explore Turbocharger").click()
+                    expect(page.locator("#part-dialog")).to_be_visible()
+                    expect(page.locator("#part-title")).to_have_text("Turbocharger")
+                    page.locator("#part-save").click()
+                    page.locator("#close-part").click()
+                    page.locator("#search").fill("")
+                    page.locator("#saved-only").check()
+                    expect(page.locator(".part")).to_have_count(1)
+                    page.locator("#saved-only").uncheck()
+
+                    page.locator("#garage-form input[name=make]").fill("Example")
+                    page.locator("#garage-form input[name=model]").fill("Synthetic")
+                    page.locator("#garage-form input[name=model_year]").fill("1996")
+                    page.get_by_role("button", name="Use vehicle in Mech AI").click()
+                    expect(page.locator("#chat")).to_be_visible()
+
+                    def question(key):
+                        expect(page.locator("#question")).to_have_attribute("data-question-id", key)
+
+                    def choose(key, value):
+                        question(key)
+                        page.locator("#choices").get_by_role("button", name=value, exact=True).click()
+
+                    def answer(key, value, expected_draft=None):
+                        question(key)
+                        if expected_draft is not None:
+                            expect(page.locator("#answer")).to_have_value(expected_draft)
+                        page.locator("#answer").fill(value)
+                        page.get_by_role("button", name="Send", exact=True).click()
+
+                    choose("parked","yes")
+                    for key in ("fire_or_smoke","braking_loss","steering_loss","critical_oil_pressure","overheating_warning"):
+                        choose(key,"absent")
+                    answer("make","Example","Example")
+                    answer("model","Synthetic","Synthetic")
+                    answer("model_year","1996","1996")
+                    answer("market","unknown")
+                    choose("powertrain","gasoline")
+                    answer("engine","unknown")
+                    choose("transmission","automatic")
+                    answer("mileage","unknown")
+                    answer("description","Synthetic starting problem <img src=x onerror=alert(1)>")
+                    choose("category","starting")
+                    choose("cranking","slow crank")
+                    choose("start_sound","rapid clicking")
+                    choose("warning","no")
+                    expect(page.locator("#question")).to_contain_text("not confirmed faults")
+                    expect(page.locator("#question")).to_contain_text("starting circuit")
+                    expect(page.locator("#history")).to_contain_text("<img src=x onerror=alert(1)>")
+                    expect(page.locator("#history img")).to_have_count(0)
+                    page.locator("#expand").click()
+                    expect(page.locator("#areas")).to_contain_text("starting circuit")
+                    expect(page.locator("#context")).to_contain_text("Synthetic")
+                    page.screenshot(path=str(output / "desktop-diagnostics.png"))
+                    page.locator("#close-chat").click()
+                    expect(page.locator("#chat")).to_be_hidden()
+                    page.locator("#launcher").click()
+                    expect(page.locator("#areas")).to_contain_text("starting circuit")
+                    page.locator("#hazard").select_option("braking_loss")
+                    page.get_by_role("button", name="Report and stop").click()
+                    expect(page.locator("#question")).to_contain_text("Do not continue")
+                    expect(page.locator("#reset")).to_be_disabled()
+                    expect(page.locator("#resume")).to_be_disabled()
+                    assert not errors, errors
+
+                    mobile = browser.new_page(viewport={"width":390,"height":844}, is_mobile=True,
+                                              has_touch=True, device_scale_factor=1)
+                    mobile.goto("http://" + server.host)
+                    expect(mobile.locator("h1")).to_be_visible()
+                    assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                    mobile.screenshot(path=str(output / "mobile-home.png"), full_page=True)
+                    mobile.locator("#launcher").click()
+                    expect(mobile.locator("#question")).to_contain_text("safely parked")
+                    mobile.locator("#expand").click()
+                    expect(mobile.locator("#chat")).to_be_visible()
+                    assert mobile.locator("#chat").evaluate("e => e.scrollWidth <= e.clientWidth")
+                    mobile.screenshot(path=str(output / "mobile-diagnostics.png"))
+                    print("MAKAI Chromium desktop and mobile smoke tests passed.")
+                finally:
+                    browser.close()
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
+
+
+if __name__ == "__main__":
+    run()

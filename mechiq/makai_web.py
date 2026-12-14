@@ -1,0 +1,142 @@
+"""Launch MAKAI on loopback for local research; never expose to the network."""
+import argparse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+
+from mechiq.makai_api import CaseStore, RequestError
+
+_ASSETS = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/styles.css": ("styles.css", "text/css; charset=utf-8"),
+    "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/hero.svg": ("hero.svg", "image/svg+xml"),
+}
+_ROOT = Path(__file__).with_name("makai_assets")
+_MAX_BODY = 16384
+
+
+def _unique_pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON key")
+        result[key] = value
+    return result
+
+
+class MakaiServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, port=8765):
+        super().__init__(("127.0.0.1", port), Handler)
+        self.store = CaseStore()
+
+    @property
+    def host(self):
+        return f"127.0.0.1:{self.server_port}"
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "MAKAI-local"
+    sys_version = ""
+
+    def setup(self):
+        self.request.settimeout(5)
+        super().setup()
+
+    def log_message(self, format, *args):
+        # Do not retain private diagnostic details or session identifiers.
+        pass
+
+    def _send(self, status, content, content_type):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(content)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'none'; script-src 'self'; style-src 'self'; "
+                         "img-src 'self'; connect-src 'self'; base-uri 'none'; "
+                         "form-action 'self'; frame-ancestors 'none'")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+        self.wfile.write(content)
+
+    def _json(self, status, payload):
+        self._send(status, json.dumps(payload, ensure_ascii=True,
+                                      allow_nan=False).encode("utf-8"),
+                   "application/json; charset=utf-8")
+
+    def _host_ok(self):
+        return self.headers.get_all("Host") == [self.server.host]
+
+    def do_GET(self):
+        if not self._host_ok():
+            self._json(403, {"error": "Use the printed loopback address."})
+            return
+        asset = _ASSETS.get(self.path)
+        if asset is None:
+            self._json(404, {"error": "Not found."})
+            return
+        filename, content_type = asset
+        self._send(200, (_ROOT / filename).read_bytes(), content_type)
+
+    def do_POST(self):
+        if (not self._host_ok() or
+                self.headers.get_all("Origin") != ["http://" + self.server.host]):
+            self._json(403, {"error": "Only same-origin local requests are accepted."})
+            return
+        if self.path not in ("/api/session", "/api/action"):
+            self._json(404, {"error": "Not found."})
+            return
+        try:
+            if (self.headers.get_all("Content-Type") != ["application/json"] or
+                    self.headers.get_all("Transfer-Encoding") is not None):
+                raise RequestError("Expected an application/json request.", 415)
+            lengths = self.headers.get_all("Content-Length")
+            if (lengths is None or len(lengths) != 1 or
+                    not lengths[0].isascii() or not lengths[0].isdigit() or
+                    len(lengths[0]) > 5):
+                raise RequestError("Invalid request length.")
+            length = int(lengths[0])
+            if not 1 <= length <= _MAX_BODY:
+                raise RequestError("Request exceeds the local size limit.", 413)
+            body = self.rfile.read(length)
+            if len(body) != length:
+                raise RequestError("Incomplete request.")
+            payload = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_pairs)
+            if self.path == "/api/session":
+                result = self.server.store.create(payload)
+            else:
+                result = self.server.store.action(payload)
+        except RequestError as exc:
+            self._json(exc.status, {"error": str(exc)})
+        except (ValueError, TypeError, RecursionError):
+            self._json(400, {"error": "Invalid input. Follow the current question and its options."})
+        except TimeoutError:
+            self._json(408, {"error": "Request timed out."})
+        else:
+            self._json(200, result)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8765)
+    args = parser.parse_args()
+    if not 0 <= args.port <= 65535:
+        parser.error("Port must be between 0 and 65535.")
+    with MakaiServer(args.port) as server:
+        print(f"MAKAI local research preview: http://{server.host}", flush=True)
+        print("Do not deploy this development server or use while driving.", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
+if __name__ == "__main__":
+    main()
