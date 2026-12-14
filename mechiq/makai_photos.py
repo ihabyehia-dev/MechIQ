@@ -3,10 +3,13 @@
 No vehicle data, search terms or chat messages leave the local app. The
 installer contacts only Wikimedia's media host for fixed public filenames.
 """
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 import hashlib
 import json
 from pathlib import Path
 import sys
+import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -16,6 +19,9 @@ PHOTO_CACHE = Path(".local") / "makai-photos"
 PHOTOS = {p["id"]: p for p in CATALOG["photos"]}
 MAX_PHOTO = 13 * 1024 * 1024
 _HOST = "upload.wikimedia.org"
+_REQUEST_INTERVAL = 3
+_BACKOFF = (30, 60, 120)
+_MAX_WAIT = 120
 
 
 def urls(photo):
@@ -52,41 +58,85 @@ def photo_bytes(directory, photo_id):
     return data if valid_jpeg(data) else None
 
 
-def download_all(directory=PHOTO_CACHE, opener=None):
+def retry_delay(header, attempt, *, now=None):
+    """Honor Retry-After; return None rather than retry sooner than requested."""
+    fallback = _BACKOFF[attempt]
+    if header:
+        try:
+            seconds = int(header.strip())
+            if seconds < 0:
+                seconds = fallback
+        except (ValueError, AttributeError):
+            try:
+                date = parsedate_to_datetime(header)
+                if date.tzinfo is None:
+                    date = date.replace(tzinfo=timezone.utc)
+                seconds = (date - (now or datetime.now(timezone.utc))).total_seconds()
+            except (ValueError, TypeError, OverflowError, AttributeError):
+                seconds = fallback
+        if seconds > _MAX_WAIT:
+            return None
+        return max(fallback, seconds)
+    return fallback
+
+
+def download_all(directory=PHOTO_CACHE, opener=None, *, sleep=time.sleep):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     opener = opener or build_opener(WikimediaOnly())
     failed = []
+    requested = False
+    retries = 0
     for photo_id, photo in PHOTOS.items():
         if photo_bytes(directory, photo_id) is not None:
             print(f"Cached: {photo_id}", flush=True)
             continue
+        installed = False
         for url in urls(photo):
-            try:
-                req = Request(url, headers={
-                    "User-Agent": "MAKAI-LocalPhotoInstaller/0.1 (https://github.com/ihabyehia-dev/MechIQ)",
-                    "Accept": "image/jpeg",
-                })
-                with opener.open(req, timeout=15) as response:
-                    if response.headers.get_content_type() != "image/jpeg":
-                        raise ValueError("Unexpected photo format.")
-                    data = response.read(MAX_PHOTO + 1)
-                if not valid_jpeg(data):
-                    raise ValueError("Invalid or oversized JPEG.")
-                target = directory / (photo_id + ".jpg")
-                temporary = target.with_suffix(".tmp")
-                temporary.write_bytes(data)
-                temporary.replace(target)
-                print(f"Installed: {photo_id}", flush=True)
+            while True:
+                if requested:
+                    sleep(_REQUEST_INTERVAL)
+                requested = True
+                try:
+                    req = Request(url, headers={
+                        "User-Agent": "MAKAI-LocalPhotoInstaller/0.1 (https://github.com/ihabyehia-dev/MechIQ)",
+                        "Accept": "image/jpeg",
+                    })
+                    with opener.open(req, timeout=15) as response:
+                        if response.headers.get_content_type() != "image/jpeg":
+                            raise ValueError("Unexpected photo format.")
+                        data = response.read(MAX_PHOTO + 1)
+                    if not valid_jpeg(data):
+                        raise ValueError("Invalid or oversized JPEG.")
+                    target = directory / (photo_id + ".jpg")
+                    temporary = target.with_suffix(".tmp")
+                    temporary.write_bytes(data)
+                    temporary.replace(target)
+                    print(f"Installed: {photo_id}", flush=True)
+                    installed = True
+                    break
+                except HTTPError as exc:
+                    if exc.code == 429:
+                        delay = (retry_delay(exc.headers.get("Retry-After") if exc.headers else None, retries)
+                                 if retries < len(_BACKOFF) else None)
+                        exc.close()
+                        if delay is None:
+                            print("Rate-limit retry budget exceeded or server requested a longer wait. "
+                                  "Existing photos are retained; retry later.", flush=True)
+                            return [key for key in PHOTOS if photo_bytes(directory, key) is None]
+                        retries += 1
+                        print(f"Wikimedia rate limit: waiting {delay:.0f} seconds before retry.", flush=True)
+                        sleep(delay)
+                        continue
+                    print(f"{photo_id}: HTTP {exc.code}", flush=True)
+                    exc.close()
+                    break
+                except (URLError, OSError, ValueError) as exc:
+                    print(f"{photo_id}: {exc}", flush=True)
+                    break
+            if installed:
                 break
-            except HTTPError as exc:
-                if exc.code == 429:
-                    print("Wikimedia rate limit reached; retry later. Existing photos are retained.", flush=True)
-                    return [key for key in PHOTOS if photo_bytes(directory, key) is None]
-                print(f"{photo_id}: HTTP {exc.code}", flush=True)
-            except (URLError, OSError, ValueError) as exc:
-                print(f"{photo_id}: {exc}", flush=True)
-        else:
+        if not installed:
             failed.append(photo_id)
     return failed
 
