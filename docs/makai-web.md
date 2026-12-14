@@ -1,41 +1,133 @@
-# MAKAI photographic multi-page local preview
+# MAKAI raspberry marketplace and Mech AI
 
-MAKAI is the customer-facing automotive discovery platform, Mech AI is its structured assistant, and MechIQ remains the Python engine and repository. This is an educational research preview, not a commercial release.
+MAKAI is the consumer platform; Mech AI is its automotive assistant; MechIQ
+remains the evidence and safety engine. This is a local research preview,
+not a production marketplace or validated diagnostic tool.
 
-## Run locally
+## Launch the website
 
-From the repository root with Python 3.12 or newer:
+From the repository root with Python 3.12+:
 
     python -m mechiq.makai_web --photos
 
-The optional --photos flag downloads public licensed JPEG photographs once to .local/makai-photos. Subsequent runs can omit it. The separate command python -m mechiq.makai_photos installs or retries missing photos. No vehicle data or searches are sent to Wikimedia. Its servers receive ordinary connection metadata only during this explicit install. The browser loads local assets only. Missing photos are labeled rather than replaced with fake product imagery. The local HTTP server is not production grade. Never expose it to a network.
+The optional --photos flag downloads the existing 18 source-credited public
+photographs once. Later launches need only python -m mechiq.makai_web.
+The catalog has illustrative parts and no commercial inventory or verified
+fitment. The browser loads local assets. The server binds only 127.0.0.1;
+do not expose Python's development server to a network.
 
-Open the exact printed loopback URL. Tracking/query parameters are accepted on GET routes. Ctrl+C stops the server.
+## Optional real local language model
 
-## Navigation and functionality
+The default offline mode includes selected deterministic component definitions,
+a source-backed tire-pressure explanation, obvious unrelated-topic redirects
+and the complete existing structured interview. It is not a general LLM.
 
-- Distinct URL routes: /, /parts, /parts/category/{category}, /parts/{component}, /performance, /garage, /diagnostics, /favorites, /compare, /search, /about and /credits. Unknown paths return a real HTTP 404 and a friendly page.
-- White-led design with blue, orange, red, violet and green category accents, image-first cards, responsive navigation and manually controlled horizontal collections.
-- Fifteen component types across ten categories. Dedicated component detail pages, search, category filters and name sorting.
-- Favorites and comparison selections persist locally via browser storage; compare up to four types. Recently viewed items and one vehicle draft are in memory for this tab. No accounts or durable vehicle records.
-- Global search and client-side history support deep links and refresh. The existing Mech AI session survives internal navigation. Expanding opens the actual /diagnostics workspace; the case remains in server memory and a reload loses access to the current tab's case.
-- Existing safety screening, adaptive questions, urgent reporting, evidence and revision enforcement remain. Free text is recorded, not interpreted. No language model, validated diagnostic engine, confirmed component faults, live inventory, prices, verified fitment or checkout.
+To enable open-ended model generation, install Ollama from
+https://ollama.com/download, quit any already running Ollama instance, and
+disable cloud features on the actual daemon before sending private text.
+See https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features .
 
-## Photography and provenance
+For a Windows local development session, in a separate PowerShell window:
 
-The catalog.json manifest lists each of the 18 photographic sources, author, selected license, original file page, thumbnail size, alt text and usage identifier. The /credits page renders the same register, and image captions link to it. All images are illustrative; they are not exact products for sale. No manufacturer endorsement is implied. Wikimedia thumbnails may be resized and images are cropped for display. Share-alike licenses apply to any adapted photo, not the unrelated application code. Original photographs remain under their listed licenses.
+    $env:OLLAMA_NO_CLOUD = "1"
+    ollama serve
 
-The install script retrieves only fixed manifest filenames from the Wikimedia media host, validates HTTPS redirects, size and JPEG signature, reuses local cached assets and does not run automatically unless requested. If rate-limited or offline, retry later. It does not guarantee source availability or image decoder integrity. Browser tests separately require a successfully decoded hero photograph. This is an initial set of available real photographs, not a complete studio photography catalog.
+Verify the Ollama log says cloud disabled: true. In another window:
 
-## Design research
+    $env:OLLAMA_NO_CLOUD = "1"
+    ollama pull qwen2.5:7b
+    python -m mechiq.makai_web --model qwen2.5:7b
 
-- Tire Rack (https://www.tirerack.com/): vehicle-first discovery and visual categories inform the dedicated catalog and garage entry points.
-- Wikimedia Commons source pages: actual component photographs and individually documented licensing, rather than fictional commercial inventory.
-- MDN dialog (https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog): native keyboard-accessible dialogs for the floating assistant, with a dedicated nonmodal diagnostics page.
-- Python http.server (https://docs.python.org/3.12/library/http.server.html): local-only, explicit route allowlist and same-origin API.
+The first model pull is an explicit user action, approximately 4.7 GB for
+this model. A smaller qwen2.5:1.5b (about 986 MB) is an alternative for
+constrained hardware, with weaker reasoning. No model weights are distributed
+with MAKAI. Check the model license for your use. No paid API key is required.
+See https://ollama.com/library/qwen2.5 .
 
-The earlier competitive diagnostic research remains applicable. No competitor design or asset was copied. Further visual audit, browser accessibility verification, real supplier data, expanded photography, persistent garage, validated knowledge and LLM adapters remain future work. Brand availability is not verified.
+The app connects only to 127.0.0.1:11434, rejects cloud-tagged models, checks
+installed local GGUF metadata and never pulls a model automatically. A trusted
+local daemon with cloud disabled is required; loopback alone cannot prove
+that another process never forwards data. No provider is enabled by default.
+The model integration is experimental and requires real-model evaluation.
+
+## Conversation behavior and safety
+
+- The composer accepts arbitrary text. A general question does not require
+  a diagnostic interview. The optional model classifies intent using a JSON
+  schema; obvious non-automotive requests receive a server-owned redirect.
+- The local model may generate unverified general educational explanations.
+  Domain classification and model output filtering are imperfect; they are
+  not a guarantee against prompt injection or inaccurate technical details.
+- Model-proposed facts include a verbatim quote from the newest user message.
+  They are unconfirmed suggestions. The user must confirm each relevant
+  answer or correction through the deterministic engine. Safety answers are
+  never inferred or filled by the model. The engine still validates values.
+- Explicit English urgent-indicator patterns are screened before model calls
+  and in structured answer/correction requests. This conservative text screen
+  is incomplete and can have false positives. Report hazards using the
+  explicit urgent indicator control. A model-detected possible hazard prompts
+  a fresh safety screen and never marks an absence. A confirmed urgent
+  indicator is latched; the app cannot clear it or certify roadworthiness.
+- A model has no tools, commands, file access, vehicle-control access or
+  ability to mark diagnostic facts confirmed. Model responses are rendered as
+  text. A concurrent urgent report invalidates a pending nonurgent result.
+- Compact Mech AI is nonmodal. Outside clicks and Escape minimize it without
+  destroying the active chat or unsent message. The /diagnostics route is
+  a persistent workspace; urgent alerts remain visible outside the panel.
+- The browser retains the visible conversation and drafts during internal
+  navigation. The server retains at most eight recent chat messages per case
+  for model context, plus existing structured evidence. Reloading loses access
+  to the active case; restarting clears server memory. New conversation clears
+  active chat context. No account, durable diagnostic records or cloud sync.
+
+## Visual system and navigation
+
+White, raspberry #D62557, blush #FCE9EF, charcoal #171717 and neutral
+surfaces replace the previous blue marketplace direction. The lowercase
+wordmark is an experimental styling of MAKAI. The homepage uses a large
+photographic campaign, compact performance and garage promotions, and
+scrollable product/category collections. Dedicated product cards separate
+the favorite control from comparison and detail navigation. The chat has a
+persistent multiline composer, optional quick responses and explicit safety
+controls. System fonts keep the preview dependency-free; a licensed custom
+font and expanded studio photography remain future design work.
+
+The existing real URL routes, browser history, query strings, search,
+component pages, favorites, comparison, garage, performance, diagnostics
+and photo credits remain. The current photos are real credited examples,
+not exact advertised commercial products. No new photos or manufacturer
+specifications are fabricated. See catalog.json and /credits for provenance.
+
+## References and engineering decisions
+
+- Apple button guidance: https://developer.apple.com/design/human-interface-guidelines/buttons
+  informs the distinct primary/secondary action hierarchy, hit targets and
+  interaction states.
+- MDN nonmodal dialog: https://developer.mozilla.org/en-US/docs/Web/API/HTMLDialogElement/show
+  informs compact chat dismissal without a blocking backdrop.
+- Ollama chat and structured outputs:
+  https://docs.ollama.com/api/chat and https://docs.ollama.com/capabilities/structured-outputs
+  inform the optional provider and validated JSON boundary.
+- Ollama local configuration: https://docs.ollama.com/faq
+  informs explicit cloud disablement and loopback configuration.
+- OWASP prompt injection: https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html
+  informs independent safety controls, server-owned history, least privilege
+  and output validation. These mitigations do not eliminate injection risk.
+- NHTSA tire guidance: https://www.nhtsa.gov/vehicle-safety/tires
+  supports the narrow offline tire-pressure explanation.
+
+The user-selected raspberry marketplace direction guides the original
+composition. The earlier reference design page was unavailable for direct
+inspection; no competitor artwork or layout is copied. Full visual audit,
+additional authoritative knowledge sources, semantic evaluation, multiple
+vehicle persistence, fitment data and production architecture remain pending.
 
 ## Verification
 
-Run python -m unittest discover -s tests -v. The browser workflow installs public photo assets, runs Chromium desktop/mobile journeys including real routes, search, favorites, comparison, adaptive diagnostics and urgent escalation, and saves screenshots. A passing workflow is not a substitute for visual inspection; do not claim a screenshot was inspected unless it was actually viewed.
+Run python -m unittest discover -s tests -v. Unit tests use explicitly mocked
+model responses, including malformed responses, unconfirmed facts, unrelated
+intent, urgent reports and concurrent safety changes. The Chromium workflow
+runs the real website with the default offline assistant and takes screenshots
+of desktop and mobile pages. Actual local-model quality and latency require
+separate manual evaluation with installed weights. Passing CI does not
+establish visual quality or automotive diagnostic validity.
