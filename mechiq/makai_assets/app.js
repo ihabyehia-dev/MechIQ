@@ -239,6 +239,7 @@ function scrollFeed(force = false) {
 function sizeComposer() {
   const input = $("message");
   if (!dialog.open) return;
+  updateViewport();
   input.style.height = "auto";
   input.style.height = Math.min(144, Math.max(56, input.scrollHeight)) + "px";
   scrollFeed();
