@@ -93,6 +93,7 @@ let state = null;
 let busy = false;
 let uncertain = false;
 let hazardPending = false;
+let queuedHazard = null;
 let vehicleDraft = {};
 let opener = null;
 const label = value => String(value).replaceAll("_"," ");
@@ -101,7 +102,7 @@ function bubble(text, user=false) {
   $("history").scrollTop = $("history").scrollHeight;
 }
 async function request(path, payload) {
-  const response = await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),cache:"no-store"});
+  const response = await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),cache:"no-store",signal:AbortSignal.timeout(8000)});
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || "Request failed.");
   return result;
@@ -117,12 +118,19 @@ function syncControls() {
   $("resume").disabled=locked;
   $("reset").disabled=locked;
   $("refresh").disabled=busy || !state;
-  $("hazard-form").querySelectorAll("select,button").forEach(n=>n.disabled=busy || !state || state.urgent);
+  $("hazard-form").querySelectorAll("select,button").forEach(n=>n.disabled=!state || state.urgent || queuedHazard !== null);
 }
 function renderState() {
   if (!state) return;
   const q = state.question;
   $("question").textContent = q ? q.prompt : state.message;
+  $("question").dataset.questionId = q ? q.id : "";
+  if (!q && state.possible_areas.length) {
+    $("question").append(el("h3","Possible inspection areas","advisory-title"));
+    const areas = el("ul",undefined,"advisory-list");
+    areas.append(...state.possible_areas.map(area=>el("li",area)));
+    $("question").append(areas);
+  }
   $("choices").replaceChildren();
   $("answer-form").hidden = !q || q.options.length>0;
   if (q) {
@@ -165,7 +173,15 @@ async function openChat(event) {
   } finally {busy=false;syncControls();}
 }
 async function action(kind,key="",value="") {
-  if (!state || busy) return;
+  if (!state) return;
+  if (busy && kind==="hazard") {
+    queuedHazard=key;
+    hazardPending=true;
+    $("chat-error").textContent="Urgent indicator reported. Do not continue the journey. Seek qualified assistance or emergency services if in immediate danger. The report will be sent when the current request ends.";
+    syncControls();
+    return;
+  }
+  if (busy) return;
   if (kind==="hazard") {
     hazardPending=true;
     $("chat-error").textContent="Potentially serious hazard reported. Do not continue the journey. Seek qualified assistance or emergency services if in immediate danger.";
@@ -178,14 +194,13 @@ async function action(kind,key="",value="") {
     const updated=await request("/api/action",{session:state.session,revision:state.revision,kind,question_id:key,value});
     state=updated;
     uncertain=false;
-    if (kind==="hazard" && state.urgent) hazardPending=false;
     if (state.urgent) hazardPending=false;
     if (kind==="reset") {
       $("history").replaceChildren();
       bubble("New case. Complete a fresh safety check.");
     } else if (kind==="answer") {
       if (previous.question) bubble(previous.question.prompt);
-      bubble(label(value),true);
+      bubble(previous.question?.options.length ? label(value) : value,true);
     } else if (kind==="resume") bubble("Rechecking parking and reported safety indicators.");
     else if (kind==="hazard") bubble("Urgent indicator reported: "+label(key),true);
     else if (kind==="read" && updated.revision!==previous.revision) bubble("Refreshed the active case. The current question and evidence reflect the server state.");
@@ -195,7 +210,13 @@ async function action(kind,key="",value="") {
   } catch(error) {
     uncertain=true;
     $("chat-error").textContent=(hazardPending ? "Urgent report not confirmed. Do not continue the journey. Seek assistance. " : "Action not confirmed. Refresh the case before proceeding. ")+error.message;
-  } finally {busy=false;syncControls();}
+  } finally {
+    busy=false;
+    const pending=queuedHazard;
+    queuedHazard=null;
+    syncControls();
+    if (pending && !state.urgent) action("hazard",pending,"present");
+  }
 }
 document.querySelectorAll("[data-chat]").forEach(button=>button.addEventListener("click",openChat));
 $("close-chat").addEventListener("click",()=>dialog.close());

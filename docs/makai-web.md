@@ -28,6 +28,6 @@ These are product/documentation observations, not a full competitive visual audi
 
 ## Verification and next steps
 
-Run python -m unittest discover -s tests -v. Tests exercise real state transitions, evidence, stale revisions, urgent latching, event limits, static assets, request limits and origin checks. Browser/visual checks must be performed separately; this PR does not assert that those checks have passed.
+Run python -m unittest discover -s tests -v. Tests exercise real state transitions, evidence, stale revisions, urgent latching, event limits, static assets, request limits and origin checks. The separate browser workflow installs a pinned Playwright test dependency and runs a real Chromium desktop/mobile journey against the local server, generating screenshot artifacts. To run it locally, install playwright==1.66.0, run python -m playwright install chromium, and run python -m browser_tests.makai_smoke. The screenshots still need human visual review; do not interpret a smoke test as a complete accessibility or design audit.
 
 Next: browser-based regression tests and visual QA; persistent local garage and case lifecycle with fresh safety checks; catalog expansion and supplier-data contracts; evidence-linked hypotheses; verified knowledge sources; optional model adapters; production architecture and security review.

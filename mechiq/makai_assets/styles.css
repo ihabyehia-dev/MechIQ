@@ -6,3 +6,5 @@ dialog{background:#101720;color:var(--text);border:1px solid #435267;border-radi
 @media(max-width:720px){.hero{grid-template-columns:1fr;min-height:0}.hero-art{margin-top:12px}.catalog{grid-template-columns:repeat(2,minmax(0,1fr))}.filters,.split{grid-template-columns:1fr}.strip{font-size:.58rem}.section{padding-block:36px}#chat.full .workspace{grid-template-columns:1fr}#chat.full .side:first-child{order:2}#chat.full .side:last-child{order:3}.chat-head{align-items:flex-start}.hero h1{font-size:clamp(3rem,12vw,5rem)}}
 @media(max-width:380px){.catalog,.garage-form{grid-template-columns:1fr}.header{gap:8px}.head-ai{font-size:.72rem;padding:8px}.hazard{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+.advisory-title{font-size:1rem;margin:12px 0 4px;color:var(--blue)}.advisory-list{font-weight:400;font-size:.9rem;color:var(--muted);padding-left:20px;margin:4px 0 12px}
