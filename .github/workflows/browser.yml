@@ -11,7 +11,7 @@ permissions:
 jobs:
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -21,8 +21,22 @@ jobs:
         run: python -m pip install playwright==1.66.0
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
+      # Cache only public photo bytes, keyed by the exact source manifest.
+      # A default-branch cache is reusable by PRs; never restore unrelated manifests.
+      - name: Restore public photography cache
+        id: photos-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: .local/makai-photos
+          key: makai-photos-v1-${{ runner.os }}-${{ hashFiles('mechiq/makai_assets/catalog.json') }}
       - name: Install source-credited automotive photographs
         run: python -m mechiq.makai_photos
+      - name: Save complete public photography cache
+        if: steps.photos-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: .local/makai-photos
+          key: ${{ steps.photos-cache.outputs.cache-primary-key }}
       - name: Run real browser smoke test
         run: python -m browser_tests.makai_smoke
       - uses: actions/upload-artifact@v4
