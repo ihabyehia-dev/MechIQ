@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="MAKAI automotive discovery and intelligent diagnostics.">
+<title>MAKAI | Beyond the machine</title>
+<link rel="stylesheet" href="/styles.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+ <div class="topbar"><div class="wrap top-inner"><span>THE AUTOMOTIVE INTELLIGENCE PLATFORM</span><span>LOCAL RESEARCH PREVIEW • NO LIVE SALES</span></div></div>
+ <div class="wrap masthead">
+   <a class="logo" href="/" data-route aria-label="Makai home">MAK<span>AI</span><i>.</i></a>
+   <form id="global-search" class="global-search" role="search">
+     <label class="sr-only" for="global-query">Search components</label>
+     <span aria-hidden="true" class="search-symbol">⌕</span><input id="global-query" type="search" placeholder="Search engines, wheels, brakes…" maxlength="100">
+     <button type="submit" class="primary">Search</button>
+   </form>
+   <div class="head-actions">
+     <a class="vehicle-link" href="/garage" data-route><span class="overline">YOUR VEHICLE</span><strong id="vehicle-label">Select vehicle <span aria-hidden="true">›</span></strong></a>
+     <a href="/favorites" data-route class="icon-link" aria-label="Favorites"><span aria-hidden="true">♡</span><small id="favorite-count">0</small></a>
+     <button id="mobile-menu" type="button" class="outline menu-toggle" aria-expanded="false" aria-controls="primary-nav">Menu</button>
+   </div>
+ </div>
+ <nav id="primary-nav" class="nav wrap" aria-label="Main navigation">
+   <a href="/" data-route>Home</a><a href="/parts" data-route>Shop Parts</a><a href="/performance" data-route>Performance</a><a href="/garage" data-route>My Garage</a><a href="/diagnostics" data-route>Diagnostics</a><a href="/compare" data-route>Compare <span id="compare-count"></span></a><a href="/about" data-route>About</a>
+   <button type="button" class="nav-ai" data-chat><span class="spark" aria-hidden="true">✦</span> Mech AI <span aria-hidden="true">↗</span></button>
+ </nav>
+</header>
+<main id="main" class="wrap main" tabindex="-1"><p class="loading" role="status">Loading MAKAI…</p></main>
+<noscript><p class="wrap">Enable JavaScript to browse the catalog and use Mech AI.</p></noscript>
+<footer class="footer"><div class="wrap footer-grid">
+ <div><a class="logo" href="/" data-route>MAK<span>AI</span><i>.</i></a><p>Engineered with intelligence.<br>Discover. Understand. Drive with knowledge.</p></div>
+ <div><h3>Explore MAKAI</h3><a href="/parts" data-route>Component catalog</a><a href="/performance" data-route>Performance</a><a href="/garage" data-route>My Garage</a></div>
+ <div><h3>Information</h3><a href="/diagnostics" data-route>Mech AI diagnostics</a><a href="/about" data-route>About &amp; limitations</a><a href="/credits" data-route>Photo credits &amp; licenses</a></div>
+ <div><h3>Research preview</h3><p>Educational examples, not items for sale. Fitment and diagnoses are not confirmed.</p></div>
+ </div><div class="wrap footer-bottom">MAKAI / MECHIQ • Local-only prototype. No external requests during browsing.</div></footer>
+<button type="button" class="launcher" id="launcher" data-chat aria-haspopup="dialog"><span class="spark" aria-hidden="true">✦</span><span>Ask Mech AI</span><span aria-hidden="true">↗</span></button>
+<div id="chat-home"></div>
+<dialog id="chat" aria-labelledby="chat-title">
+  <div class="chat-head"><div><p class="eyebrow">MAKAI / DIAGNOSTICS</p><h2 id="chat-title">Mech AI<span class="blue">.</span></h2><p class="fine">Rule-based research mode</p></div><div class="chat-tools"><button type="button" id="expand" class="outline" aria-pressed="false">Expand</button><button type="button" id="close-chat" class="outline">Minimize</button></div></div>
+  <p class="safety-note">Do not use while driving. If there is immediate danger, seek emergency assistance. Only report prior observations; do not reproduce a fault.</p>
+  <div class="workspace">
+    <aside class="side"><h3>Vehicle &amp; context</h3><dl id="context"></dl><p class="fine">Reported details, not verified identity.</p></aside>
+    <div class="conversation"><div id="history" class="history" role="log" aria-live="polite"></div>
+      <p id="chat-error" class="error" role="alert"></p>
+      <div id="question" class="question" aria-live="polite"></div>
+      <form id="answer-form" hidden><label for="answer">Your answer</label><div class="answer-row"><input id="answer" autocomplete="off" required><button class="primary" type="submit">Send</button></div><button type="button" id="unknown" class="text-button">Not sure</button></form>
+      <div id="choices" class="choices"></div>
+      <div class="case-tools"><button type="button" id="refresh" class="text-button">Refresh case</button><button type="button" id="resume" class="text-button">Recheck safety</button><button type="button" id="reset" class="text-button">New case</button></div>
+    </div>
+    <aside class="side"><h3>Inspection &amp; evidence</h3><p id="result-note" class="fine">No advisory yet.</p><ul id="areas"></ul><details><summary>Reported evidence <span id="evidence-count"></span></summary><dl id="evidence"></dl></details></aside>
+  </div>
+  <form id="hazard-form" class="hazard"><label for="hazard">Report an urgent indicator now</label><select id="hazard"><option value="fire_or_smoke">Fire or smoke</option><option value="braking_loss">Loss of braking</option><option value="steering_loss">Loss of steering</option><option value="critical_oil_pressure">Critical oil-pressure warning</option><option value="overheating_warning">Overheating warning</option></select><button type="submit" class="danger">Report and stop</button></form>
+  <p class="fine privacy">Case lives in local server memory; reloading loses access to this tab's case. No LLM, verified repair database, account or vehicle connection. Free text is recorded, not interpreted for hazards.</p>
+</dialog>
+</body>
+</html>
