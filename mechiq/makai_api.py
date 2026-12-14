@@ -6,6 +6,7 @@ from threading import Lock
 from mechiq.interview_evidence import interview_evidence
 from mechiq.interview_session import InterviewSession
 from mechiq.safety import Presence, SafetyFlag
+from mechiq.mech_safety_text import reported_hazard
 
 
 class RequestError(ValueError):
@@ -78,6 +79,11 @@ class CaseStore:
             raise RequestError("Unknown action.")
         if kind in {"read", "resume", "reset"} and (key or value):
             raise RequestError("Unexpected action values.")
+        # Free-text structured answers cannot bypass the same hazard screen.
+        if kind in {"answer", "correct"}:
+            detected = reported_hazard(value)
+            if detected is not None:
+                kind, key, value = "hazard", detected.value, "present"
         with self._lock:
             case = self._cases.get(token)
             if case is None:

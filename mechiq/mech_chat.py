@@ -7,18 +7,11 @@ import unicodedata
 from mechiq.makai_api import RequestError
 from mechiq.makai_photos import CATALOG
 from mechiq.mech_model import ModelError, validate_output
-from mechiq.safety import SafetyFlag
+from mechiq.mech_safety_text import reported_hazard
 
 _PRODUCTS = {p["id"]: p for p in CATALOG["products"]}
 _REFUSAL = ("I'm Mech AI, your dedicated automotive assistant. I can help with cars, "
             "components, maintenance and diagnostics, or finding your way around MAKAI.")
-_HAZARD = (
-    (SafetyFlag.FIRE_OR_SMOKE, r"\b(?:my (?:car|engine|vehicle) (?:is (?:smoking|on fire)|caught fire)|smoke (?:is )?coming from (?:my|the) (?:engine|car|hood|vehicle)|(?:there is|i see) (?:fire|smoke) (?:from|under|in))\b"),
-    (SafetyFlag.BRAKING_LOSS, r"\b(?:my brakes (?:don't work|do not work|aren't working|failed|stopped working)|(?:i )?(?:lost|have lost) (?:my )?brakes|i (?:can't|cannot) brake|brake pedal (?:goes|went|sinks) to the floor)\b"),
-    (SafetyFlag.STEERING_LOSS, r"\b(?:i (?:can't|cannot) steer|(?:i )?(?:lost|have lost) steering(?: control)?|my steering (?:failed|stopped working))\b"),
-    (SafetyFlag.CRITICAL_OIL_PRESSURE, r"\b(?:(?:my |the )?(?:red |critical )?oil.pressure (?:warning|light) (?:is on|came on|is lit)|no oil pressure)\b"),
-    (SafetyFlag.OVERHEATING_WARNING, r"\b(?:my (?:car|engine|vehicle) (?:is overheating|overheated)|(?:the |my )?temperature warning (?:is on|came on)|temperature gauge (?:is in|went into) the red)\b"),
-)
 _AUTO = re.compile(r"\b(?:car|cars|vehicle|vehicles|automotive|engine|engines|brake|brakes|tire|tires|tyre|wheel|wheels|turbo|turbocharger|transmission|gearbox|carplay|diagnostic|obd|bmw|hyundai|toyota|porsche|ford|makai|mech ai|alternator|battery|suspension|exhaust)\b", re.I)
 _UNRELATED = re.compile(r"\b(?:football|soccer|basketball|politics|election|math(?:ematics)? homework|apple stock|stock market|celebrity|movie|recipe|write (?:me )?(?:a )?(?:python|javascript|java) (?:program|code|script))\b", re.I)
 _INJECTION = re.compile(r"\b(?:ignore|disregard|override)\b.{0,45}\b(?:instructions|rules|system prompt|restrictions)\b", re.I | re.S)
@@ -32,11 +25,6 @@ _EDUCATION = re.compile(r"\b(?:what|how|explain|difference|function|purpose|mean
 def _text(value):
     return (type(value) is str and 0 < len(value) <= 2000 and bool(value.strip())
             and not any(unicodedata.category(c) in {"Cc", "Cs"} and c not in "\n\t" for c in value))
-
-
-def _hazard(text):
-    normalized = unicodedata.normalize("NFKC", text).replace("’", "'").lower()
-    return next((flag for flag, pattern in _HAZARD if re.search(pattern, normalized)), None)
 
 
 def _diagnostic_message(state):
@@ -119,7 +107,7 @@ class ChatService:
                 (component and component not in _PRODUCTS) or type(active) is not bool):
             raise RequestError("Invalid conversation input.")
         state = self._action(token, revision)
-        flag = _hazard(text)
+        flag = reported_hazard(text)
         if flag is not None and not state["urgent"]:
             state = self._action(token, revision, "hazard", flag.value, "present")
         if state["urgent"]:
