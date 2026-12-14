@@ -114,6 +114,27 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(self.request("GET","/../README.md")[0],404)
         self.assertEqual(self.request("GET","/",headers={"Host":"attacker.example"})[0],403)
 
+    def test_real_routes_query_parameters_and_unknown_paths(self):
+        from mechiq.makai_photos import CATALOG
+        routes = ["/?utm_source=chatgpt.com", "/parts", "/performance", "/garage",
+                  "/diagnostics", "/favorites", "/compare", "/search?q=brake",
+                  "/about", "/credits"]
+        routes += ["/parts/category/" + c["id"] for c in CATALOG["categories"]]
+        routes += ["/parts/" + p["id"] for p in CATALOG["products"]]
+        for route in routes:
+            with self.subTest(route=route):
+                status, headers, body = self.request("GET", route)
+                self.assertEqual(status, 200)
+                self.assertIn("text/html", headers["Content-Type"])
+                self.assertIn(b"MAKAI", body)
+        for route in ("/unknown", "/parts/no-such-item", "/photos/../README.md",
+                      "/%2e%2e/README.md", "/api/session"):
+            self.assertEqual(self.request("GET", route)[0], 404)
+        status, _, raw = self.request("GET", "/catalog.json")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(raw), CATALOG)
+        self.assertEqual(self.request("GET", "/photos/not-a-photo.jpg")[0], 404)
+
     def test_api_same_origin_json_and_session(self):
         headers = {"Content-Type":"application/json","Origin":"http://"+self.server.host}
         self.assertEqual(self.request("POST","/api/session","{}",{"Content-Type":"application/json"})[0],403)

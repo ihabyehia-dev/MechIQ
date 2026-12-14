@@ -1,0 +1,378 @@
+{
+  "categories": [
+    {
+      "id": "engines",
+      "name": "Engine & performance",
+      "description": "Powertrain fundamentals",
+      "photo": "engine",
+      "tone": "blue"
+    },
+    {
+      "id": "exhausts",
+      "name": "Exhausts",
+      "description": "Flow and sound",
+      "photo": "exhaust",
+      "tone": "orange"
+    },
+    {
+      "id": "wheels",
+      "name": "Wheels & rims",
+      "description": "Fitment and design",
+      "photo": "wheel",
+      "tone": "violet"
+    },
+    {
+      "id": "tires",
+      "name": "Tires",
+      "description": "Contact with the road",
+      "photo": "tire",
+      "tone": "green"
+    },
+    {
+      "id": "brakes",
+      "name": "Brakes",
+      "description": "Stopping systems",
+      "photo": "brake-disc",
+      "tone": "red"
+    },
+    {
+      "id": "suspension",
+      "name": "Suspension",
+      "description": "Ride and control",
+      "photo": "shock",
+      "tone": "blue"
+    },
+    {
+      "id": "electrical",
+      "name": "Electrical",
+      "description": "Starting and charging",
+      "photo": "battery",
+      "tone": "orange"
+    },
+    {
+      "id": "drivetrain",
+      "name": "Drivetrain",
+      "description": "Power transmission",
+      "photo": "transmission",
+      "tone": "violet"
+    },
+    {
+      "id": "maintenance",
+      "name": "Maintenance",
+      "description": "Everyday care",
+      "photo": "oil-filter",
+      "tone": "green"
+    },
+    {
+      "id": "accessories",
+      "name": "Accessories",
+      "description": "Cabin essentials",
+      "photo": "gear-selector",
+      "tone": "red"
+    }
+  ],
+  "products": [
+    {
+      "id": "engine",
+      "category": "engines",
+      "name": "Engine assembly",
+      "description": "Converts fuel energy into mechanical motion in combustion vehicles.",
+      "fitment": "Engine design, displacement, mounting and emissions configuration require verification.",
+      "photo": "engine"
+    },
+    {
+      "id": "turbo",
+      "category": "engines",
+      "name": "Turbocharger",
+      "description": "Uses exhaust energy to compress intake air in applicable combustion engines.",
+      "fitment": "Turbo sizing, oil and coolant connections and calibration must match the application.",
+      "photo": "turbo"
+    },
+    {
+      "id": "air-intake",
+      "category": "engines",
+      "name": "Air intake & filter",
+      "description": "Supplies and filters air entering a combustion engine.",
+      "fitment": "Filter housing, airflow measurement and engine configuration vary.",
+      "photo": "air-intake"
+    },
+    {
+      "id": "exhaust",
+      "category": "exhausts",
+      "name": "Exhaust system",
+      "description": "Routes exhaust gases through the vehicle's exhaust system.",
+      "fitment": "Configuration, emissions requirements and mounting points vary.",
+      "photo": "exhaust"
+    },
+    {
+      "id": "wheel",
+      "category": "wheels",
+      "name": "Alloy wheel",
+      "description": "Supports the tire and connects the assembly to the hub.",
+      "fitment": "Verify diameter, width, offset, bolt pattern, center bore and load rating.",
+      "photo": "wheel"
+    },
+    {
+      "id": "tire",
+      "category": "tires",
+      "name": "Tire",
+      "description": "Provides the contact patch between the vehicle and the road.",
+      "fitment": "Verify size, load index, speed rating and the vehicle manufacturer's requirements.",
+      "photo": "tire"
+    },
+    {
+      "id": "brake-pad",
+      "category": "brakes",
+      "name": "Brake pad",
+      "description": "Creates friction against a brake disc in applicable systems.",
+      "fitment": "Pad shape, caliper design and approved friction specification vary.",
+      "photo": "brake-pad"
+    },
+    {
+      "id": "brake-disc",
+      "category": "brakes",
+      "name": "Brake disc",
+      "description": "Provides a friction surface for disc braking.",
+      "fitment": "Verify rotor size, thickness, mounting and brake system configuration.",
+      "photo": "brake-disc"
+    },
+    {
+      "id": "shock",
+      "category": "suspension",
+      "name": "Shock absorber",
+      "description": "Damps suspension motion to help control oscillation.",
+      "fitment": "Verify suspension layout, axle, mounting and applicable load specification.",
+      "photo": "shock"
+    },
+    {
+      "id": "battery",
+      "category": "electrical",
+      "name": "Battery",
+      "description": "Stores electrical energy; battery type and application vary.",
+      "fitment": "Verify voltage, dimensions, terminal orientation and battery technology.",
+      "photo": "battery"
+    },
+    {
+      "id": "starter",
+      "category": "electrical",
+      "name": "Starter motor & solenoid",
+      "description": "The starting system turns over a combustion engine where applicable.",
+      "fitment": "Verify engine, transmission, electrical system and mounting design.",
+      "photo": "starter"
+    },
+    {
+      "id": "alternator",
+      "category": "electrical",
+      "name": "Alternator",
+      "description": "Supplies electrical energy in applicable vehicle charging systems.",
+      "fitment": "Verify charging strategy, electrical rating, belt drive and mounting.",
+      "photo": "alternator"
+    },
+    {
+      "id": "transmission",
+      "category": "drivetrain",
+      "name": "Transmission",
+      "description": "Transfers power through the drivetrain; designs vary widely.",
+      "fitment": "Verify drivetrain, gear type, control system and vehicle configuration.",
+      "photo": "transmission"
+    },
+    {
+      "id": "oil-filter",
+      "category": "maintenance",
+      "name": "Oil filter",
+      "description": "Removes contaminants from engine oil in applicable engines.",
+      "fitment": "Verify filter type, dimensions and manufacturer requirements.",
+      "photo": "oil-filter"
+    },
+    {
+      "id": "gear-selector",
+      "category": "accessories",
+      "name": "Gear selector",
+      "description": "Allows a driver to select gears or transmission operating modes.",
+      "fitment": "Verify transmission and shift-control configuration.",
+      "photo": "gear-selector"
+    }
+  ],
+  "photos": [
+    {
+      "id": "hero",
+      "file": "Porsche 911 992 GT3.jpg",
+      "author": "MrWalkr",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "alt": "Grey sports car photographed outdoors",
+      "width": 1280,
+      "source": "https://commons.wikimedia.org/wiki/File:Porsche_911_992_GT3.jpg"
+    },
+    {
+      "id": "performance",
+      "file": "Porsche-911-GT3-front.jpg",
+      "author": "IFCAR",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "alt": "Porsche 911 GT3 front three-quarter view",
+      "width": 1280,
+      "source": "https://commons.wikimedia.org/wiki/File:Porsche-911-GT3-front.jpg"
+    },
+    {
+      "id": "workshop",
+      "file": "Car engine repair process taking place in a garage during daylight with visible battery and components.jpg",
+      "author": "Nenad Stojkovic (Shixart1985)",
+      "license": "CC BY 2.0",
+      "license_url": "https://creativecommons.org/licenses/by/2.0/",
+      "alt": "Vehicle engine in a workshop",
+      "width": 500,
+      "source": "https://commons.wikimedia.org/wiki/File:Car_engine_repair_process_taking_place_in_a_garage_during_daylight_with_visible_battery_and_components.jpg"
+    },
+    {
+      "id": "engine",
+      "file": "Rover V8 engine.jpg",
+      "author": "Lewis Collard",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "alt": "Rover V8 engine under restoration",
+      "width": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Rover_V8_engine.jpg"
+    },
+    {
+      "id": "turbo",
+      "file": "Turboexternalgate.jpg",
+      "author": "Freonr2",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "alt": "Installed turbocharger with external wastegate",
+      "width": 0,
+      "source": "https://commons.wikimedia.org/wiki/File:Turboexternalgate.jpg"
+    },
+    {
+      "id": "air-intake",
+      "file": "Air Filter Used.jpg",
+      "author": "Musay16",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "alt": "Example used intake air filter",
+      "width": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Air_Filter_Used.jpg"
+    },
+    {
+      "id": "exhaust",
+      "file": "Close up of the exhaust pipe of a car.jpg",
+      "author": "Shixart1985",
+      "license": "CC BY 2.0",
+      "license_url": "https://creativecommons.org/licenses/by/2.0/",
+      "alt": "Close-up of automotive exhaust outlet",
+      "width": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Close_up_of_the_exhaust_pipe_of_a_car.jpg"
+    },
+    {
+      "id": "wheel",
+      "file": "Alumwheel.jpg",
+      "author": "Angela2109",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "alt": "Example aluminum alloy wheel",
+      "width": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Alumwheel.jpg"
+    },
+    {
+      "id": "tire",
+      "file": "Car tire closeup 1 2019-01-15.jpg",
+      "author": "FASTILY",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "alt": "Close-up of an automotive tire",
+      "width": 500,
+      "source": "https://commons.wikimedia.org/wiki/File:Car_tire_closeup_1_2019-01-15.jpg"
+    },
+    {
+      "id": "brake-pad",
+      "file": "Brake pads.JPG",
+      "author": "Amm105",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "alt": "Mechanic demonstrating automotive brake pads",
+      "width": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Brake_pads.JPG"
+    },
+    {
+      "id": "brake-disc",
+      "file": "Disc brakes.jpg",
+      "author": "Envy fstop",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "alt": "Close-up of automotive disc brake",
+      "width": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Disc_brakes.jpg"
+    },
+    {
+      "id": "shock",
+      "file": "Close-up of a car mechanic holding a shock absorber.jpg",
+      "author": "Nenad Stojkovic (Shixart1985)",
+      "license": "CC BY 2.0",
+      "license_url": "https://creativecommons.org/licenses/by/2.0/",
+      "alt": "Mechanic holding a shock absorber",
+      "width": 500,
+      "source": "https://commons.wikimedia.org/wiki/File:Close-up_of_a_car_mechanic_holding_a_shock_absorber.jpg"
+    },
+    {
+      "id": "battery",
+      "file": "Photo-CarBattery.jpg",
+      "author": "Shaddack",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "alt": "Automotive lead-acid battery",
+      "width": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Photo-CarBattery.jpg"
+    },
+    {
+      "id": "starter",
+      "file": "MOTOR STARTER.jpg",
+      "author": "Nadinviki",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "alt": "Example starter motor photograph",
+      "width": 330,
+      "source": "https://commons.wikimedia.org/wiki/File:MOTOR_STARTER.jpg"
+    },
+    {
+      "id": "alternator",
+      "file": "Alternator.jpg",
+      "author": "Angelsharum",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "alt": "Alternator for a passenger vehicle",
+      "width": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Alternator.jpg"
+    },
+    {
+      "id": "transmission",
+      "file": "VW DSG transmission DTMB.jpg",
+      "author": "Matti Blume",
+      "license": "CC BY-SA 2.5",
+      "license_url": "https://creativecommons.org/licenses/by-sa/2.5/",
+      "alt": "Volkswagen DSG transmission",
+      "width": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:VW_DSG_transmission_DTMB.jpg"
+    },
+    {
+      "id": "oil-filter",
+      "file": "Engine oil filter.JPG",
+      "author": "Dvortygirl",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "alt": "Automotive engine oil filter",
+      "width": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Engine_oil_filter.JPG"
+    },
+    {
+      "id": "gear-selector",
+      "file": "Handle of a car (Manual Transmission).jpg",
+      "author": "A Chinese ID",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "alt": "Manual transmission gear selector",
+      "width": 960,
+      "source": "https://commons.wikimedia.org/wiki/File:Handle_of_a_car_(Manual_Transmission).jpg"
+    }
+  ]
+}
