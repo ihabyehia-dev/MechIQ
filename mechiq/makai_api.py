@@ -18,6 +18,7 @@ class RequestError(ValueError):
 class Case:
     session: InterviewSession = InterviewSession()
     revision: int = 0
+    generation: int = 0
 
     @property
     def urgent(self) -> bool:
@@ -29,7 +30,7 @@ def snapshot(token: str, case: Case) -> dict:
     question = step.question
     evidence = interview_evidence(case.session, snapshot_id=f"{token[:12]}-{case.revision}")
     return {
-        "session": token, "revision": case.revision,
+        "session": token, "revision": case.revision, "generation": case.generation,
         "mode": "rule_based", "urgent": case.urgent,
         "status": step.status.value, "message": step.message,
         "question": None if question is None else {
@@ -110,7 +111,7 @@ class CaseStore:
                     session = case.session.answer(key, value)
                 else:
                     session = case.session.correct(key, value)
-            updated = Case(session, case.revision + 1)
+            updated = Case(session, case.revision + 1, case.generation + (kind == "reset"))
             result = snapshot(token, updated)
             self._cases[token] = updated
             return result
