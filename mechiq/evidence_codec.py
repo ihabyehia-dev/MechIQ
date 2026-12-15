@@ -1,4 +1,9 @@
-"""JSON-compatible observation dictionaries with strict field validation."""
+"""JSON-compatible observation dictionaries with strict field validation.
+
+Integer values use the interoperable JSON safe-integer range so consumers
+using binary64 numbers cannot silently round an exact integer observation.
+The bound applies at this codec boundary, not to the Python evidence model.
+"""
 from datetime import datetime
 import re
 
@@ -12,9 +17,18 @@ _TIMESTAMP = re.compile(
 )
 
 
+_MAX_JSON_INTEGER = 2**53 - 1
+
+
+def _validate_json_integer(value):
+    if type(value) is int and not -_MAX_JSON_INTEGER <= value <= _MAX_JSON_INTEGER:
+        raise ValueError("Evidence integer is outside the interoperable JSON range")
+
+
 def encode_observation(observation: Observation) -> dict:
     if not isinstance(observation, Observation):
         raise TypeError("Expected Observation")
+    _validate_json_integer(observation.value)
     return {
         "observation_id": observation.observation_id,
         "key": observation.key,
@@ -43,10 +57,12 @@ def decode_observation(payload: dict) -> Observation:
         if len(timestamp) > 32 or _TIMESTAMP.fullmatch(timestamp) is None:
             raise ValueError("observed_at must include date, time and timezone")
         timestamp = datetime.fromisoformat(timestamp)
-    return Observation(
+    record = Observation(
         observation_id=payload["observation_id"], key=payload["key"],
         source=EvidenceSource(payload["source"]),
         validity=EvidenceValidity(payload["validity"]),
         value=payload.get("value"), unit=payload.get("unit"),
         observed_at=timestamp, reason=payload.get("reason"),
     )
+    _validate_json_integer(record.value)
+    return record
