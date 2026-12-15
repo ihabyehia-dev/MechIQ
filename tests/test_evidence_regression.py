@@ -77,3 +77,11 @@ class EvidenceBoundaryTests(unittest.TestCase):
         with self.assertRaises(FrozenInstanceError):
             record.value = True
         self.assertIs(record.value, False)
+
+    def test_unrepresentable_utc_timestamp_is_validation_error(self):
+        for timestamp in (
+            datetime.min.replace(tzinfo=timezone(timedelta(hours=1))),
+            datetime.max.replace(tzinfo=timezone(timedelta(hours=-1))),
+        ):
+            with self.subTest(timestamp=timestamp), self.assertRaisesRegex(ValueError, "UTC"):
+                self.observation(observed_at=timestamp)
