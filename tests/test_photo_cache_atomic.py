@@ -50,3 +50,30 @@ class PhotoCacheAtomicTests(unittest.TestCase):
             self.assertEqual(unrelated.read_bytes(), b"unrelated data")
             self.assertIsNone(photo_bytes(folder, "synthetic"))
             self.assertEqual(sorted(p.name for p in directory.iterdir()), ["synthetic.tmp"])
+
+    def test_permission_denied_after_peer_installs_valid_photo(self):
+        def competing_replace(path, target):
+            target.write_bytes(_SECOND)
+            raise PermissionError("synthetic sharing violation")
+
+        with TemporaryDirectory() as folder, patch.dict(PHOTOS, _PHOTO, clear=True):
+            opener = _opener(_FIRST)
+            with patch.object(Path, "replace", competing_replace):
+                self.assertEqual(download_all(folder, opener, sleep=Mock()), [])
+            self.assertEqual(photo_bytes(folder, "synthetic"), _SECOND)
+            self.assertEqual(sorted(p.name for p in Path(folder).iterdir()), ["synthetic.jpg"])
+            opener.open.assert_called_once()
+
+    def test_permission_denied_without_valid_peer_photo_is_failure(self):
+        for existing in (None, b"corrupt"):
+            with self.subTest(existing=existing), TemporaryDirectory() as folder, patch.dict(PHOTOS, _PHOTO, clear=True):
+                def denied_replace(path, target):
+                    if existing is not None:
+                        target.write_bytes(existing)
+                    raise PermissionError("synthetic sharing violation")
+
+                with patch.object(Path, "replace", denied_replace):
+                    self.assertEqual(download_all(folder, _opener(_FIRST), sleep=Mock()), ["synthetic"])
+                self.assertIsNone(photo_bytes(folder, "synthetic"))
+                self.assertEqual(sorted(p.name for p in Path(folder).iterdir()),
+                                 [] if existing is None else ["synthetic.jpg"])

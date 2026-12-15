@@ -118,7 +118,19 @@ def download_all(directory=PHOTO_CACHE, opener=None, *, sleep=time.sleep):
                                                 suffix=".tmp", delete=False) as stream:
                             temporary = Path(stream.name)
                             stream.write(data)
-                        temporary.replace(target)
+                        try:
+                            temporary.replace(target)
+                        except PermissionError:
+                            # Windows can deny replacement while another installer
+                            # or reader holds the target. Accept only a cache entry
+                            # that passes the same validation as an existing photo.
+                            for attempt in range(3):
+                                if photo_bytes(directory, photo_id) is not None:
+                                    break
+                                if attempt < 2:
+                                    sleep(0.05)
+                            else:
+                                raise
                     finally:
                         if temporary is not None:
                             temporary.unlink(missing_ok=True)
