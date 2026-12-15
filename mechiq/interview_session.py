@@ -90,10 +90,13 @@ class InterviewSession:
         for event in self.events:
             if not isinstance(event, InterviewEvent):
                 raise TypeError("Expected InterviewEvent")
+            # Classify only after validation: ANSWER normalizes surrounding
+            # whitespace, while explicit SAFETY events require exact enum values.
+            state = _apply(state, event)
             first_hazard = (
                 event.kind in {EventKind.SAFETY, EventKind.ANSWER}
                 and event.question_id in _SAFETY_IDS
-                and event.value == Presence.PRESENT.value
+                and state.get(event.question_id) == Presence.PRESENT.value
                 and event.question_id not in reported
             )
             if first_hazard:
@@ -102,7 +105,6 @@ class InterviewSession:
                 ordinary_events += 1
                 if ordinary_events > MAX_ORDINARY_EVENTS:
                     raise ValueError("Too many ordinary session events")
-            state = _apply(state, event)
         return state
 
     @property
