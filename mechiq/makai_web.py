@@ -1,4 +1,4 @@
-"""Launch MAKAI on loopback for local research; never expose to the network."""
+"""Launch MAKINA on loopback for local research; never expose to the network."""
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -77,7 +77,7 @@ class MakaiServer(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "MAKAI-local"
+    server_version = "MAKINA-local"
     sys_version = ""
 
     def setup(self):
@@ -248,7 +248,7 @@ def main():
     with MakaiServer(args.port, provider=provider, search_provider=search_provider,
                      store=CaseStore(policy=policy)) as server:
         status = server.readiness(refresh=True)
-        print(f"MAKAI local research preview: http://{server.host}", flush=True)
+        print(f"MAKINA local research preview: http://{server.host}", flush=True)
         print("Do not deploy this development server or use while driving.", flush=True)
         print("Optional local model: " + (args.model or "not configured; offline mode"), flush=True)
         if args.model and not status["model_ready"]:

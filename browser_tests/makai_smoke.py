@@ -1,4 +1,4 @@
-"""Real Chromium acceptance checks for MAKAI's local website.
+"""Real Chromium acceptance checks for MAKINA's local website.
 
 Catalog, navigation, modal behavior, offline replies, and urgent-state behavior
 use the actual HTTP server. Explicitly named synthetic browser fixtures exercise
@@ -53,7 +53,7 @@ def decoded_images(page: Page, selector: str, *, allow_hidden: bool = False) -> 
     """Use native decode promises, not a main-world string-evaluation poller.
 
     Playwright's wait_for_function can evaluate its expression inside a page
-    timer, where MAKAI's strict script-src policy correctly rejects unsafe-eval.
+    timer, where MAKINA's strict script-src policy correctly rejects unsafe-eval.
     Native image promises preserve the same readiness assertions under that CSP.
     """
     status = page.locator(selector).evaluate_all("""async (images, allowHidden) => {
@@ -210,6 +210,10 @@ def verify_photographs(page: Page) -> None:
 def catalog_checks(page: Page, base: str, output: Path) -> None:
     page.goto(base + "/?utm_source=chatgpt.com")
     expect(page.locator("h1")).to_contain_text("BUILT FOR THE DRIVE.")
+    expect(page).to_have_title("MAKINA | Beyond the machine")
+    expect(page.locator(".logo")).to_have_text(["MAKINA.", "MAKINA."])
+    expect(page.get_by_role("link", name="MAKINA home", exact=True)).to_have_count(1)
+    expect(page.locator("body")).not_to_contain_text("MAKAI")
     single_launcher(page)
     assert page.evaluate("() => getComputedStyle(document.body).backgroundColor") == "rgb(0, 0, 0)"
     verify_photographs(page)
@@ -217,6 +221,7 @@ def catalog_checks(page: Page, base: str, output: Path) -> None:
 
     page.locator("#primary-nav").get_by_role("link", name="Shop Parts", exact=True).click()
     expect(page).to_have_url(base + "/parts")
+    expect(page).to_have_title("MAKINA | Shop parts")
     expect(page.locator(".part")).to_have_count(len(CATALOG["products"]))
     decoded_images(page, "#catalog img")
     screenshot(page, output, "desktop-parts", full_page=True)
@@ -1041,7 +1046,7 @@ def run() -> None:
                     pending_vehicle_checks(browser, base, server, errors)
                     responsive_checks(browser, base, output, errors, server, clock)
                     assert not errors, errors
-                    print("MAKAI Chromium acceptance checks passed: real catalog, modal, "
+                    print("MAKINA Chromium acceptance checks passed: real catalog, modal, "
                           "offline chat, multiple hazards, expiry and recovery; explicitly synthetic "
                           "source/retry/cancellation fixtures. Live AI and live web search "
                           "were not tested.")

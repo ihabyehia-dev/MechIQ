@@ -153,7 +153,10 @@ class HTTPTests(unittest.TestCase):
                 status, headers, body = self.request("GET", route)
                 self.assertEqual(status, 200)
                 self.assertIn("text/html", headers["Content-Type"])
-                self.assertIn(b"MAKAI", body)
+                self.assertIn(b"<title>MAKINA | Beyond the machine</title>", body)
+                self.assertIn(b'aria-label="MAKINA home"', body)
+                self.assertEqual(body.count(b"MAK<span>INA</span><i>.</i>"), 2)
+                self.assertNotIn(b"MAKAI", body)
         for route in ("/unknown", "/parts/no-such-item", "/photos/../README.md",
                       "/%2e%2e/README.md", "/api/session"):
             self.assertEqual(self.request("GET", route)[0], 404)

@@ -1,4 +1,4 @@
-# MAKAI / MechIQ implementation roadmap
+# MAKINA / MechIQ implementation roadmap
 
 Updated: **14 December 2026**. The [Phase 1 audit](phase-1-audit.md) records the verified starting revision and distinguishes reproduced defects from limitations.
 
