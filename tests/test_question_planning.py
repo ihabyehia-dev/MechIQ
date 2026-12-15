@@ -1,5 +1,6 @@
 import unittest
 from fractions import Fraction
+from itertools import product
 
 from mechiq.question_planning import DiscriminatingQuestion, Prediction, rank_questions
 
@@ -68,3 +69,44 @@ class QuestionPlanningTests(unittest.TestCase):
             rank_questions(tuple(f"c{i}" for i in range(129)), ())
         with self.assertRaises(ValueError):
             DiscriminatingQuestion("bad", "Bad\x00", ("yes", "no"), ())
+
+    def test_counting_matches_reference_for_all_small_prediction_sets(self):
+        answers = ("yes", "no", "sometimes")
+        possibilities = (None, ("yes",), ("no",), ("sometimes",),
+                         ("yes", "no"), ("yes", "sometimes"),
+                         ("no", "sometimes"), answers)
+        for selections in product(possibilities, repeat=3):
+            predictions = tuple(Prediction(i, a) for i, a in zip(self.ids[:3], selections)
+                                if a is not None)
+            # Inactive predictions must not affect compatibility counts.
+            q = DiscriminatingQuestion("reference", "Prior observation?", answers,
+                                       predictions + (Prediction("inactive", ("no",)),))
+            expected = tuple((a, sum(p is None or a in p for p in selections))
+                             for a in answers)
+            reductions = [3 - count for _, count in expected if count]
+            plans = rank_questions(self.ids[:3], (q,))
+            with self.subTest(selections=selections):
+                if len(reductions) < 2 or max(reductions) == 0:
+                    self.assertEqual(plans, ())
+                else:
+                    plan, = plans
+                    self.assertEqual(plan.remaining_by_answer, expected)
+                    self.assertEqual(plan.worst_case_reduction, min(reductions))
+                    self.assertEqual(plan.mean_reduction,
+                                     Fraction(sum(reductions), len(reductions)))
+
+    def test_maximum_catalog_preserves_order_and_counts(self):
+        ids = tuple(f"c{i}" for i in range(128))
+        answers = tuple(f"a{i}" for i in range(12))
+        predictions = tuple(Prediction(c, (answers[i % 12],))
+                            for i, c in enumerate(ids))
+        questions = tuple(DiscriminatingQuestion(f"q{i:03}", "Prior observation?",
+                                                answers, predictions)
+                          for i in reversed(range(128)))
+        plans = rank_questions(ids, questions, answered_ids=frozenset({"q000"}))
+        self.assertEqual(tuple(p.question.question_id for p in plans),
+                         tuple(f"q{i:03}" for i in range(1, 128)))
+        expected = tuple((a, 11 if i < 8 else 10) for i, a in enumerate(answers))
+        self.assertTrue(all(p.remaining_by_answer == expected for p in plans))
+        self.assertTrue(all(p.worst_case_reduction == 117 for p in plans))
+        self.assertTrue(all(p.mean_reduction == Fraction(352, 3) for p in plans))

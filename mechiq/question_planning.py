@@ -111,6 +111,7 @@ def rank_questions(
         raise ValueError("Too many answered IDs")
     for identifier in answered_ids:
         _identifier(identifier)
+    active = frozenset(candidate_ids)
     seen = set()
     plans = []
     for question in questions:
@@ -121,13 +122,19 @@ def rank_questions(
         seen.add(question.question_id)
         if question.question_id in answered_ids or len(candidate_ids) < 2:
             continue
-        predictions = {p.candidate_id: frozenset(p.possible_answers)
-                       for p in question.predictions}
+        # Count explicit compatibility once per active prediction. Candidates
+        # without a prediction remain compatible with every declared answer.
+        counts = dict.fromkeys(question.answers, 0)
+        unconstrained = len(active)
+        for prediction in question.predictions:
+            if prediction.candidate_id in active:
+                unconstrained -= 1
+                for answer in prediction.possible_answers:
+                    counts[answer] += 1
         outcomes = []
         reductions = []
         for answer in question.answers:
-            remaining = sum(identifier not in predictions or answer in predictions[identifier]
-                            for identifier in candidate_ids)
+            remaining = counts[answer] + unconstrained
             outcomes.append((answer, remaining))
             if remaining:
                 reductions.append(len(candidate_ids) - remaining)
