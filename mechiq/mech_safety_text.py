@@ -36,6 +36,13 @@ _CURRENT = re.compile(
     r"\b(?:now|currently|right now|at the moment|still|again)\b|"
     r"(?:هلق|هلا|هلقت|حاليا|الان|بعدها|بعده|من جديد)"
 )
+# Only explicitly ongoing English reports can override a historical start time.
+_PRESENT_REPORT = re.compile(
+    r"\b(?:is (?:smoking|on fire|overheating|on|lit|in the red)|"
+    r"has been (?:smoking|overheating)|don't work|do not work|aren't working|"
+    r"can't brake|cannot brake|can't steer|cannot steer|goes to the floor|"
+    r"sinks to the floor|no oil pressure)$"
+)
 _DENIAL = re.compile(
     r"(?:\b(?:not|never|without|denies?|no longer|isn't|is not|wasn't|was not|"
     r"don't|do not|doesn't|does not|didn't|did not)\b(?:\W+\w+){0,5}\W*$)|"
@@ -48,7 +55,7 @@ _EXPLANATION_TAIL = re.compile(
 
 _HAZARD = tuple((flag, re.compile(pattern)) for flag, pattern in (
     (SafetyFlag.FIRE_OR_SMOKE,
-     r"\b(?:my (?:car|engine|vehicle) (?:is (?:smoking|on fire)|caught fire)|"
+     r"\b(?:my (?:car|engine|vehicle) (?:is (?:smoking|on fire)|has been smoking|caught fire)|"
      r"smoke (?:is )?coming from (?:my|the) (?:engine|car|hood|vehicle)|"
      r"(?:there is|i see) (?:fire|smoke) (?:from|under|in))\b|"
      r"(?:سيارتي|السيارة|السياره|المحرك|الموتور)\s+(?:عم\s+)?(?:تحترق|بتحترق|مولعة|مولعه|يدخن|بدخن)|"
@@ -72,7 +79,7 @@ _HAZARD = tuple((flag, re.compile(pattern)) for flag, pattern in (
      r"(?:لمبة|لمبه|ضوء|اشارة|اشاره)\s+(?:ضغط\s+)?الزيت\s+(?:الحمرا\s+|الحمراء\s+)?"
      r"(?:مولعة|مولعه|شغالة|شغاله|ضوت)|(?:ما في|مافي|لا يوجد)\s+ضغط\s+زيت"),
     (SafetyFlag.OVERHEATING_WARNING,
-     r"\b(?:my (?:car|engine|vehicle) (?:is overheating|overheated)|"
+     r"\b(?:my (?:car|engine|vehicle) (?:is overheating|has been overheating|overheated)|"
      r"(?:the |my )?temperature warning (?:is on|came on)|"
      r"temperature gauge (?:is in|went into) the red)\b|"
      r"(?:سيارتي|السيارة|السياره|المحرك|الموتور)\s+(?:عم\s+)?(?:تغلي|يغلي|بتغلي|بيغلي)|"
@@ -92,6 +99,16 @@ def _unquote_examples(text):
             if _EDUCATIONAL.search(surrounding):
                 text = text[:match.start()] + " " * (match.end() - match.start()) + text[match.end():]
     return text
+
+
+def _ongoing_since(match, clause):
+    """Recognize a present report immediately followed by its start time."""
+    history = _HISTORY.search(clause)
+    return bool(
+        history and _PRESENT_REPORT.search(match[0])
+        and re.fullmatch(r"\s+since\s+", clause[match.end():history.start()])
+        and not clause[history.end():].strip()
+    )
 
 
 def reported_hazards(text) -> tuple[SafetyFlag, ...]:
@@ -125,7 +142,8 @@ def reported_hazards(text) -> tuple[SafetyFlag, ...]:
                     continue
                 if _DENIAL.search(before[-100:]):
                     continue
-                if _HISTORY.search(clause) and not _CURRENT.search(clause):
+                if (_HISTORY.search(clause) and not _CURRENT.search(clause)
+                        and not _ongoing_since(match, clause)):
                     continue
                 reported.append(flag)
                 break
