@@ -1,14 +1,16 @@
-# MAKAI / MechIQ
+# MAKINA / MechIQ
 
-**MAKAI — Engineered with Intelligence.**
+**MAKINA — Engineered with Intelligence.**
 
-MAKAI is the automotive web platform, Mech AI is the assistant, and MechIQ is the underlying research engine.
+MAKINA is the automotive web platform, Mech AI is the assistant, and MechIQ is the underlying research engine.
+
+The local launch module, configuration variables, and saved browser keys retain their existing internal names for backward compatibility.
 
 An experimental, evidence-grounded automotive diagnostic agent. MechIQ aims to organize symptoms, vehicle context, diagnostic trouble codes and read-only measurements into prioritized, explainable diagnostic hypotheses.
 
 > **Development status:** interactive research prototype. No validated diagnostic engine, vehicle connection, or repair recommendation system is available yet.
 
-## Try the MAKAI local web preview
+## Try the MAKINA local web preview
 
 ```sh
 python -m mechiq.makai_web --photos

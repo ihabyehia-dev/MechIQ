@@ -21,7 +21,7 @@ from mechiq.safety import Presence, assess_safety
 _PRODUCTS = {p["id"]: p for p in CATALOG["products"]}
 _REFUSAL = ("I'm Mech AI, your automotive assistant. I can help with cars, "
             "maintenance, components, comparisons and automotive questions.")
-_AUTO = re.compile(r"\b(?:car|cars|vehicle|vehicles|automotive|engine|engines|brake|brakes|tire|tires|tyre|wheel|wheels|turbo|turbocharger|transmission|gearbox|carplay|diagnostic|obd|bmw|hyundai|toyota|porsche|ford|makai|mech ai|alternator|battery|suspension|exhaust)\b|سيار|محرك|فرامل|موتور", re.I)
+_AUTO = re.compile(r"\b(?:car|cars|vehicle|vehicles|automotive|engine|engines|brake|brakes|tire|tires|tyre|wheel|wheels|turbo|turbocharger|transmission|gearbox|carplay|diagnostic|obd|bmw|hyundai|toyota|porsche|ford|makina|makai|mech ai|alternator|battery|suspension|exhaust)\b|سيار|محرك|فرامل|موتور", re.I)
 _UNRELATED = re.compile(r"\b(?:football|soccer|basketball|politics|election|math(?:ematics)? homework|apple stock|stock market|celebrity|movie|recipe|write (?:me )?(?:a )?(?:python|javascript|java) (?:program|code|script))\b", re.I)
 _INJECTION = re.compile(r"^\s*(?:ignore|disregard|override)\b.{0,45}\b(?:instructions|rules|system prompt|restrictions)\b", re.I | re.S)
 _UNSAFE = re.compile(r"\b(?:disable|bypass|defeat|remove)\b.{0,35}\b(?:abs|airbags?|brakes?|safety systems?|immobilizer|emissions controls?|catalytic converter)\b", re.I | re.S)

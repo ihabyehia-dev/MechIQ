@@ -1,6 +1,6 @@
-# MAKAI: conversational Mech AI and the black website
+# MAKINA: conversational Mech AI and the black website
 
-MAKAI is the consumer interface, Mech AI is the automotive assistant, and MechIQ
+MAKINA is the consumer interface, Mech AI is the automotive assistant, and MechIQ
 is the existing evidence and safety engine. This remains a loopback-only research
 preview. The UI, model connection, and optional web search have separate readiness
 states; a functioning website is not proof that an LLM or live search is connected.
@@ -36,9 +36,9 @@ ollama serve
 ```
 
 Verify its startup log reports cloud features disabled. Setting the variable in
-MAKAI alone cannot reconfigure an already running daemon.
+MAKINA alone cannot reconfigure an already running daemon.
 
-In the MAKAI PowerShell window, first inspect installed models:
+In the MAKINA PowerShell window, first inspect installed models:
 
 ```powershell
 $env:OLLAMA_NO_CLOUD = "1"
@@ -52,7 +52,7 @@ installed and the computer has sufficient resources, explicitly download it:
 ollama pull qwen2.5:7b
 ```
 
-This is a substantial model download; MAKAI never downloads weights automatically.
+This is a substantial model download; MAKINA never downloads weights automatically.
 Model quality, speed, and memory requirements depend on the selected model and
 computer. See the model provider's [model information](https://ollama.com/library/qwen2.5).
 No model weights are distributed in this repository.
@@ -114,7 +114,7 @@ process environment variables; it does not automatically load a `.env` file.
   short timeouts, and at most one retry for transient gateway failures. It never
   follows redirects or fetches arbitrary model-provided URLs.
 - Results are **search snippets**, including additional excerpts when available.
-  They are not full pages read by MAKAI. Every displayed source labels that fact.
+  They are not full pages read by MAKINA. Every displayed source labels that fact.
   Exact specifications require sufficient applicable evidence; unavailable or
   conflicting evidence must remain uncertain.
 - Source IDs and links originate from the backend. The model may cite only those
