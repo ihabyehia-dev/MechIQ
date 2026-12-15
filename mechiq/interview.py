@@ -209,7 +209,8 @@ def next_step(answers: dict[str, str]) -> InterviewStep:
             areas = ("braking system and nearby wheel components",)
         elif context == "turning" and location == "wheel_area":
             areas = ("wheel, steering and suspension components", "driveline where applicable")
-        elif location == "engine_area" and context in ("startup", "idle"):
+        elif (a["powertrain"] in ("gasoline", "diesel")
+              and location == "engine_area" and context in ("startup", "idle")):
             areas = ("engine-area rotating or accessory components",)
         elif location == "wheel_area" and context == "steady_speed":
             areas = ("wheel and tire assemblies",)
