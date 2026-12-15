@@ -9,6 +9,7 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+from tempfile import NamedTemporaryFile
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
@@ -109,9 +110,30 @@ def download_all(directory=PHOTO_CACHE, opener=None, *, sleep=time.sleep):
                     if not valid_jpeg(data):
                         raise ValueError("Invalid or oversized JPEG.")
                     target = directory / (photo_id + ".jpg")
-                    temporary = target.with_suffix(".tmp")
-                    temporary.write_bytes(data)
-                    temporary.replace(target)
+                    temporary = None
+                    try:
+                        # Use a private file in the same directory for atomic
+                        # replacement, even when two installers run at once.
+                        with NamedTemporaryFile(dir=directory, prefix=f".{photo_id}-",
+                                                suffix=".tmp", delete=False) as stream:
+                            temporary = Path(stream.name)
+                            stream.write(data)
+                        try:
+                            temporary.replace(target)
+                        except PermissionError:
+                            # Windows can deny replacement while another installer
+                            # or reader holds the target. Accept only a cache entry
+                            # that passes the same validation as an existing photo.
+                            for attempt in range(3):
+                                if photo_bytes(directory, photo_id) is not None:
+                                    break
+                                if attempt < 2:
+                                    sleep(0.05)
+                            else:
+                                raise
+                    finally:
+                        if temporary is not None:
+                            temporary.unlink(missing_ok=True)
                     print(f"Installed: {photo_id}", flush=True)
                     installed = True
                     break
