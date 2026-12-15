@@ -27,7 +27,7 @@ class DTCBatch:
     codes: tuple[DiagnosticCode, ...]
 
     def __post_init__(self) -> None:
-        if not isinstance(self.codes, tuple):
+        if type(self.codes) is not tuple:
             raise TypeError("codes must be an immutable tuple")
         if len(self.codes) > MAX_CODES_PER_BATCH:
             raise DTCBatchError("Too many codes in one batch")
@@ -36,13 +36,18 @@ class DTCBatch:
 
 
 def parse_dtc_batch(values: list[str] | tuple[str, ...]) -> DTCBatch:
-    """Parse an explicit list or tuple atomically; never drop malformed items."""
-    if not isinstance(values, (list, tuple)):
+    """Parse a built-in list or tuple atomically; never drop malformed items."""
+    if type(values) not in (list, tuple):
         raise TypeError("DTC batch must be a list or tuple of code strings")
     if len(values) > MAX_CODES_PER_BATCH:
         raise DTCBatchError("Too many codes in one batch")
+    # Snapshot mutable input before validation; bound the copy even if the
+    # caller adds items between the initial length check and the slice.
+    snapshot = values[:MAX_CODES_PER_BATCH + 1] if type(values) is list else values
+    if len(snapshot) > MAX_CODES_PER_BATCH:
+        raise DTCBatchError("Too many codes in one batch")
     parsed: list[DiagnosticCode] = []
-    for index, raw in enumerate(values):
+    for index, raw in enumerate(snapshot):
         try:
             parsed.append(parse_dtc(raw))
         except (ValueError, TypeError) as error:
