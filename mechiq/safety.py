@@ -44,17 +44,22 @@ def assess_safety(observations: Mapping[SafetyFlag, Presence]) -> SafetyAssessme
     """
     if not isinstance(observations, Mapping):
         raise TypeError("Safety observations must be a mapping")
+    # Validate and assess the same values, even for a live Mapping.
+    snapshot: dict[SafetyFlag, Presence] = {}
     for flag, presence in observations.items():
         if not isinstance(flag, SafetyFlag) or not isinstance(presence, Presence):
             raise ValueError("Expected SafetyFlag keys and Presence values")
+        if flag in snapshot:
+            raise ValueError("Duplicate safety indicator")
+        snapshot[flag] = presence
 
     reported = tuple(
         flag for flag in SafetyFlag
-        if observations.get(flag, Presence.UNKNOWN) is Presence.PRESENT
+        if snapshot.get(flag, Presence.UNKNOWN) is Presence.PRESENT
     )
     unknown = tuple(
         flag for flag in SafetyFlag
-        if observations.get(flag, Presence.UNKNOWN) is Presence.UNKNOWN
+        if snapshot.get(flag, Presence.UNKNOWN) is Presence.UNKNOWN
     )
 
     if reported:
