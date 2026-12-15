@@ -39,7 +39,10 @@ def _received_at(value: datetime) -> datetime:
         raise TypeError("received_at must be a datetime")
     if value.utcoffset() is None:
         raise ValueError("received_at must be timezone-aware")
-    return value.astimezone(timezone.utc)
+    try:
+        return value.astimezone(timezone.utc)
+    except OverflowError as error:
+        raise ValueError("received_at is outside the representable UTC range") from error
 
 
 def _vehicle_context(value: tuple[tuple[str, str], ...]) -> None:
