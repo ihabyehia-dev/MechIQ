@@ -17,6 +17,9 @@ from threading import Event, Thread
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
 
+_SURROGATE = re.compile(r"[\ud800-\udfff]")
+
+
 class SearchError(RuntimeError):
     """Search failed without exposing the credential or provider response body."""
 
@@ -49,7 +52,10 @@ def _plain(value, limit):
         parser.close()
     except (ValueError, RecursionError):
         return ""
-    return re.sub(r"\s+", " ", " ".join(parser.parts)).strip()[:limit]
+    text = " ".join(parser.parts)
+    if _SURROGATE.search(text):
+        return ""
+    return re.sub(r"\s+", " ", text).strip()[:limit]
 
 
 def public_url(value):
@@ -59,7 +65,8 @@ def public_url(value):
     Network traffic is confined to the provider's fixed hostname below.
     """
     if (not isinstance(value, str) or not 1 <= len(value) <= 2048 or
-            any(ord(c) < 33 for c in value) or "\\" in value):
+            any(ord(c) < 33 for c in value) or "\\" in value or
+            _SURROGATE.search(value)):
         return None
     try:
         parsed = urlsplit(value)
@@ -148,6 +155,8 @@ class BraveSearchProvider:
 
     def search_cancellable(self, query, cancel_event):
         query = minimize_query(query)
+        if _SURROGATE.search(query):
+            raise SearchError("Search question contains invalid Unicode.")
         # Worldwide results preserve the user's supplied market rather than
         # silently restricting every car to US-market documentation.
         path = "/res/v1/web/search?" + urlencode({
