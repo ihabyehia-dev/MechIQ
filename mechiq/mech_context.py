@@ -62,7 +62,7 @@ class ConversationContext:
                 if "make" in changed:
                     obsolete.update({"model", "model_year"})
                 if "model" in changed:
-                    obsolete.add("make")
+                    obsolete.update({"make", "model_year"})
             if changed & _CONFIGURATION:
                 obsolete.update(_CONFIGURATION)
             for key in obsolete - updated.keys():
