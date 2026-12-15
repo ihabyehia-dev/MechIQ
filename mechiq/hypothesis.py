@@ -44,7 +44,21 @@ class Hypothesis:
         """Reject absent, invalid or unknown references; do not certify truth."""
         if not isinstance(evidence, EvidenceCollection):
             raise TypeError("Expected an EvidenceCollection")
-        for identifier in self.supporting_ids + self.contradictory_ids:
+        references = self.supporting_ids + self.contradictory_ids
+        if len(references) > 1 and type(evidence) is EvidenceCollection:
+            # Collection IDs are unique. Resolve multiple references in one
+            # pass, without building or retaining an index of unrelated records.
+            pending = set(references)
+            for observation in evidence.observations:
+                if observation.observation_id in pending:
+                    if observation.validity is not EvidenceValidity.OBSERVED:
+                        break
+                    pending.remove(observation.observation_id)
+                    if not pending:
+                        return
+            raise ValueError("Reference must identify a usable observation")
+        # Keep the inexpensive single lookup and subclass lookup semantics.
+        for identifier in references:
             observation = evidence.by_id(identifier)
             if observation is None or observation.validity is not EvidenceValidity.OBSERVED:
                 raise ValueError("Reference must identify a usable observation")
