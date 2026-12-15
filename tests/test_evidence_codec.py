@@ -46,3 +46,23 @@ class CodecTests(unittest.TestCase):
             decode_observation({"key": "test.value"})
         with self.assertRaises(TypeError):
             decode_observation(base | {"observed_at": 123})
+
+    def test_timestamp_utc_overflow_is_validation_error(self):
+        base = dict(observation_id="a", key="test.value", source="user_report",
+                    validity="unknown")
+        for timestamp in ("0001-01-01T00:00:00+01:00",
+                          "9999-12-31T23:59:59-01:00"):
+            with self.subTest(timestamp=timestamp), self.assertRaisesRegex(ValueError, "UTC"):
+                decode_observation(base | {"observed_at": timestamp})
+
+    def test_representable_utc_boundaries_are_preserved(self):
+        base = dict(observation_id="a", key="test.value", source="user_report",
+                    validity="unknown")
+        for timestamp, expected in (
+            ("0001-01-01T01:00:00+01:00", datetime.min.replace(tzinfo=timezone.utc)),
+            ("9999-12-31T22:59:59.999999-01:00", datetime.max.replace(tzinfo=timezone.utc)),
+        ):
+            with self.subTest(timestamp=timestamp):
+                record = decode_observation(base | {"observed_at": timestamp})
+                self.assertEqual(record.observed_at, expected)
+                self.assertEqual(decode_observation(encode_observation(record)), record)

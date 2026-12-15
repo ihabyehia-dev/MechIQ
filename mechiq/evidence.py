@@ -87,6 +87,8 @@ class Observation:
                 raise TypeError("observed_at must be a datetime or None")
             if self.observed_at.utcoffset() is None:
                 raise ValueError("observed_at must be timezone-aware")
-            object.__setattr__(
-                self, "observed_at", self.observed_at.astimezone(timezone.utc)
-            )
+            try:
+                normalized = self.observed_at.astimezone(timezone.utc)
+            except OverflowError as error:
+                raise ValueError("observed_at is outside the representable UTC range") from error
+            object.__setattr__(self, "observed_at", normalized)
