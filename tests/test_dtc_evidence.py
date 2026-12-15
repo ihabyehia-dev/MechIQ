@@ -34,3 +34,32 @@ class ScanEvidenceTests(unittest.TestCase):
         self.assertEqual(len(records[-1].observation_id), 80)
         with self.assertRaises(ValueError):
             scan_codes_as_evidence(batch, scan_id="a" * 77)
+
+    def test_scan_timestamp_rejects_unrepresentable_utc_even_when_empty(self):
+        timestamps = (
+            datetime.min.replace(tzinfo=timezone(timedelta(hours=1))),
+            datetime.max.replace(tzinfo=timezone(timedelta(hours=-1))),
+        )
+        for codes in ([], ["P0123"]):
+            for timestamp in timestamps:
+                with self.subTest(codes=codes, timestamp=timestamp):
+                    with self.assertRaisesRegex(ValueError, "representable UTC range") as caught:
+                        scan_codes_as_evidence(parse_dtc_batch(codes), scan_id="scan",
+                                               observed_at=timestamp)
+                    self.assertIsInstance(caught.exception.__cause__, OverflowError)
+
+    def test_scan_timestamp_accepts_exact_utc_boundaries(self):
+        cases = (
+            (datetime.min.replace(hour=1, tzinfo=timezone(timedelta(hours=1))),
+             datetime.min.replace(tzinfo=timezone.utc)),
+            (datetime.max.replace(hour=22, tzinfo=timezone(timedelta(hours=-1))),
+             datetime.max.replace(tzinfo=timezone.utc)),
+        )
+        for timestamp, expected in cases:
+            with self.subTest(timestamp=timestamp):
+                self.assertEqual(scan_codes_as_evidence(parse_dtc_batch([]), scan_id="scan",
+                                                       observed_at=timestamp).observations, ())
+                records = scan_codes_as_evidence(parse_dtc_batch(["P0123"]), scan_id="scan",
+                                                 observed_at=timestamp).observations
+                self.assertEqual(records[0].observed_at, expected)
+                self.assertIs(records[0].observed_at.tzinfo, timezone.utc)

@@ -1,5 +1,5 @@
 """Adapt validated scan-code lists into provenance-preserving observations."""
-from datetime import datetime
+from datetime import datetime, timezone
 import re
 
 from mechiq.dtc_batch import DTCBatch
@@ -24,8 +24,10 @@ def scan_codes_as_evidence(batch: DTCBatch, *, scan_id: str,
         if observed_at.utcoffset() is None:
             raise ValueError("observed_at must be timezone-aware")
         # Validate UTC conversion even when the batch is empty.
-        from datetime import timezone
-        observed_at = observed_at.astimezone(timezone.utc)
+        try:
+            observed_at = observed_at.astimezone(timezone.utc)
+        except OverflowError as error:
+            raise ValueError("observed_at is outside the representable UTC range") from error
     return EvidenceCollection(tuple(
         Observation(f"{scan_id}:{index}", "obd.dtc", EvidenceSource.SCAN_IMPORT,
                     EvidenceValidity.OBSERVED, code.code, observed_at=observed_at)
