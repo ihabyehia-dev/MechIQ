@@ -363,7 +363,7 @@ class ChatService:
                    else self.search_provider.search(query))
             if type(raw) is not list:
                 raise SearchError("Invalid search response.")
-            sources, seen = [], set()
+            by_id, ambiguous_ids = {}, set()
             for source in raw[:5]:
                 if (not isinstance(source, Source) or type(source.id) is not str or
                         re.fullmatch(r"src_[A-Za-z0-9_-]{1,64}", source.id) is None or
@@ -372,11 +372,21 @@ class ChatService:
                         source.kind != "search_snippet"):
                     continue
                 url = public_url(source.url)
-                if not url or url in seen:
+                if not url:
                     continue
-                seen.add(url)
-                sources.append(Source(source.id, source.title[:180], url, source.content[:2000],
-                                      source.retrieved_at, source.kind))
+                candidate = Source(source.id, source.title[:180], url, source.content[:2000],
+                                   source.retrieved_at, source.kind)
+                # A citation must identify exactly one normalized source. Reject
+                # conflicting identities before deduplicating URLs.
+                previous = by_id.setdefault(candidate.id, candidate)
+                if previous != candidate:
+                    ambiguous_ids.add(candidate.id)
+            sources, seen = [], set()
+            for source in by_id.values():
+                if source.id in ambiguous_ids or source.url in seen:
+                    continue
+                seen.add(source.url)
+                sources.append(source)
         except SearchError:
             self._check(token, memory, run)
             return [], "unavailable", ["Web search couldn't be completed. No current sources were verified; you can retry."]
