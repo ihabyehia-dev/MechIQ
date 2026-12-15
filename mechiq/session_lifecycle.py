@@ -1,6 +1,5 @@
 """Bounded process-memory session lifetimes and explicit recovery notices."""
 from dataclasses import dataclass
-from math import isfinite
 
 
 _MAX_RETENTION_SECONDS = 7 * 24 * 60 * 60
@@ -19,8 +18,9 @@ class SessionPolicy:
     def __post_init__(self):
         for name in ("idle_timeout", "absolute_timeout", "recovery_timeout"):
             value = getattr(self, name)
-            if (type(value) not in (int, float) or not isfinite(value) or
-                    not 0 < value <= _MAX_RETENTION_SECONDS):
+            # The bounded comparison rejects non-finite floats without
+            # converting arbitrarily large integers to floats.
+            if type(value) not in (int, float) or not 0 < value <= _MAX_RETENTION_SECONDS:
                 raise ValueError(f"{name} must be greater than zero and at most seven days.")
         for name, maximum in (("max_sessions", 256), ("max_recoveries", 1024)):
             value = getattr(self, name)
