@@ -1,0 +1,115 @@
+"""Synthetic local account records; no real credentials or HTTP services."""
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
+from pathlib import Path
+import sqlite3
+from tempfile import TemporaryDirectory
+import unittest
+from contextlib import closing
+from unittest.mock import patch
+
+from mechiq.accounts import AccountError, AccountStore, RateLimited
+
+
+PASSWORD = "synthetic password 123"
+
+
+class AccountStoreTests(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / "accounts.sqlite3"
+        self.now = 1000
+        self.store = AccountStore(self.path, clock=lambda: self.now)
+
+    def test_registration_and_sessions_survive_reopening(self):
+        account = self.store.register("Example.User", PASSWORD)
+        login = self.store.login("EXAMPLE.USER", PASSWORD)
+        reopened = AccountStore(self.path, clock=lambda: self.now)
+        self.assertEqual(account, login.account)
+        self.assertEqual(reopened.account_for(login.token), account)
+        self.assertNotIn(login.token, repr(login))
+        reopened.logout(login.token)
+        self.assertIsNone(self.store.account_for(login.token))
+        reopened.logout(login.token)
+
+    def test_credentials_are_salted_and_tokens_are_not_stored_raw(self):
+        first = self.store.register("first", PASSWORD)
+        self.store.register("second", PASSWORD)
+        login = self.store.login("first", PASSWORD)
+        with closing(sqlite3.connect(self.path)) as db:
+            rows = db.execute("SELECT salt, password_hash FROM accounts ORDER BY id").fetchall()
+            self.assertNotEqual(rows[0][0], rows[1][0])
+            self.assertNotEqual(rows[0][1], rows[1][1])
+            self.assertEqual([len(v) for v in rows[0]], [16, 32])
+            self.assertEqual(db.execute("SELECT token_hash, account_id FROM account_sessions").fetchone(),
+                             (hashlib.sha256(login.token.encode("ascii")).digest(), first.id))
+        self.assertNotIn(PASSWORD.encode(), self.path.read_bytes())
+        self.assertNotIn(login.token.encode(), self.path.read_bytes())
+
+    def test_login_failure_and_duplicate_registration(self):
+        self.store.register("first", PASSWORD)
+        with self.assertRaises(AccountError):
+            self.store.register("FIRST", "another synthetic password")
+        for user, password in (("first", "wrong synthetic password"), ("unknown", PASSWORD)):
+            with self.subTest(user=user), self.assertRaisesRegex(AccountError, "Invalid username or password"):
+                self.store.login(user, password)
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM account_sessions").fetchone()[0], 0)
+
+    def test_invalid_credentials_and_tokens(self):
+        for user, password in (("x", PASSWORD), ("x' OR 1=1", PASSWORD), ("first", "short"),
+                               ("first", "x" * 129), ("first", "x" * 15 + "\ud800")):
+            with self.subTest(user=user), self.assertRaises(AccountError):
+                self.store.register(user, password)
+        for token in (None, 123, "x", "!" * 43):
+            self.assertIsNone(self.store.account_for(token))
+            self.store.logout(token)
+
+    def test_session_expiry_and_independent_logout(self):
+        self.store.register("first", PASSWORD)
+        one = self.store.login("first", PASSWORD)
+        two = self.store.login("first", PASSWORD)
+        self.assertNotEqual(one.token, two.token)
+        self.store.logout(one.token)
+        self.assertIsNone(self.store.account_for(one.token))
+        self.now += 8 * 60 * 60 - 1
+        self.assertEqual(self.store.account_for(two.token), two.account)
+        self.now += 1
+        self.assertIsNone(self.store.account_for(two.token))
+        self.store.login("first", PASSWORD)
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM account_sessions").fetchone()[0], 1)
+
+    def test_attempt_budget_is_shared_and_persistent(self):
+        # Cheap derivation only here: budget accounting is independent of scrypt.
+        with patch("mechiq.accounts._derive", return_value=b"x" * 32) as derive:
+            for _ in range(10):
+                with self.assertRaisesRegex(AccountError, "Invalid username or password"):
+                    self.store.login("unknown", PASSWORD)
+            other = AccountStore(self.path, clock=lambda: self.now)
+            with self.assertRaises(RateLimited):
+                other.login("different", PASSWORD)
+            self.assertEqual(derive.call_count, 10)
+            self.now += 60
+            with self.assertRaisesRegex(AccountError, "Invalid username or password"):
+                other.login("unknown", PASSWORD)
+            self.assertEqual(derive.call_count, 11)
+
+    def test_concurrent_duplicate_registration_creates_one_account(self):
+        def register(_):
+            try:
+                return self.store.register("first", PASSWORD)
+            except AccountError:
+                return None
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(register, range(2)))
+        self.assertEqual(sum(result is not None for result in results), 1)
+
+    def test_unknown_database_version_is_not_overwritten(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute("PRAGMA user_version = 99")
+        with self.assertRaisesRegex(AccountError, "Unsupported"):
+            AccountStore(self.path)
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 99)
