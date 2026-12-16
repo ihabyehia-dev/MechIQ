@@ -36,6 +36,24 @@ class Login:
 
 
 _SCHEMA = 2
+_APPLICATION_ID = 0x4D4B4143  # MKAC; SQLite account file format, not authentication.
+# Exact historical DDL, including SQLite-generated indexes. Reject unexpected
+# tables, views, triggers and changed definitions before migration or clock writes.
+_V1_SCHEMA = {
+    "accounts": "CREATE TABLE accounts (id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, "
+                "salt BLOB NOT NULL, password_hash BLOB NOT NULL)",
+    "account_sessions": "CREATE TABLE account_sessions (token_hash BLOB PRIMARY KEY NOT NULL, "
+                        "account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, "
+                        "expires_at INTEGER NOT NULL)",
+    "account_session_expiry": "CREATE INDEX account_session_expiry ON account_sessions(expires_at)",
+    "credential_attempts": "CREATE TABLE credential_attempts (operation TEXT PRIMARY KEY, "
+                           "window_start INTEGER NOT NULL, attempts INTEGER NOT NULL)",
+    "sqlite_autoindex_accounts_1": None,
+    "sqlite_autoindex_account_sessions_1": None,
+    "sqlite_autoindex_credential_attempts_1": None,
+}
+_CLOCK_DDL = "CREATE TABLE account_clock (id INTEGER PRIMARY KEY CHECK(id = 1), last_seen INTEGER NOT NULL)"
+_V2_SCHEMA = dict(_V1_SCHEMA, account_clock=_CLOCK_DDL)
 _SESSION_SECONDS = 8 * 60 * 60
 _WINDOW_SECONDS = 60
 _LIMITS = {"register": 5, "login": 10}
@@ -90,31 +108,32 @@ class AccountStore:
         else:
             os.close(fd)
         with self._transaction() as db:
+            application_id = db.execute("PRAGMA application_id").fetchone()[0]
+            if application_id not in (0, _APPLICATION_ID):
+                raise AccountError("Use a dedicated account database; foreign application format.")
             version = db.execute("PRAGMA user_version").fetchone()[0]
+            if version not in (0, 1, _SCHEMA):
+                raise AccountError("Unsupported account database version.")
+            expected = {0: {}, 1: _V1_SCHEMA, 2: _V2_SCHEMA}[version]
+            actual = dict(db.execute("SELECT name, sql FROM sqlite_master"))
+            if actual != expected:
+                raise AccountError("Use a dedicated account database; unexpected schema.")
             if version == 0:
-                if db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone():
-                    raise AccountError("Use a dedicated account database.")
-                db.execute("CREATE TABLE accounts (id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, "
-                           "salt BLOB NOT NULL, password_hash BLOB NOT NULL)")
-                db.execute("CREATE TABLE account_sessions (token_hash BLOB PRIMARY KEY NOT NULL, "
-                           "account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, "
-                           "expires_at INTEGER NOT NULL)")
-                db.execute("CREATE INDEX account_session_expiry ON account_sessions(expires_at)")
-                db.execute("CREATE TABLE credential_attempts (operation TEXT PRIMARY KEY, "
-                           "window_start INTEGER NOT NULL, attempts INTEGER NOT NULL)")
+                for ddl in _V1_SCHEMA.values():
+                    if ddl is not None:
+                        db.execute(ddl)
             if version in (0, 1):
                 # Version 1 did not track observed time. Revoke legacy tokens
                 # rather than guessing whether they already expired.
                 db.execute("DELETE FROM account_sessions")
-                db.execute("CREATE TABLE account_clock (id INTEGER PRIMARY KEY CHECK(id = 1), "
-                           "last_seen INTEGER NOT NULL)")
+                db.execute(_CLOCK_DDL)
                 latest = db.execute("SELECT max(window_start) FROM credential_attempts").fetchone()[0]
                 now = int(self.clock())
                 db.execute("INSERT INTO account_clock VALUES (1, ?)",
                            (max(now, latest) if latest is not None else now,))
                 db.execute("PRAGMA user_version = 2")
-            elif version != _SCHEMA:
-                raise AccountError("Unsupported account database version.")
+            if application_id == 0:
+                db.execute(f"PRAGMA application_id = {_APPLICATION_ID}")
             self._observe_clock(db)
 
     @contextmanager
