@@ -35,8 +35,9 @@ class Login:
     token: str = field(repr=False)
 
 
-_SCHEMA = 2
+_SCHEMA = 3
 _SESSION_SECONDS = 8 * 60 * 60
+_IDLE_SECONDS = 30 * 60
 _WINDOW_SECONDS = 60
 _LIMITS = {"register": 5, "login": 10}
 
@@ -69,7 +70,7 @@ def _token_hash(token):
 
 
 class AccountStore:
-    """Versioned SQLite account and absolute-expiry session store.
+    """Versioned SQLite account store with idle and absolute session expiry.
 
     Each operation owns its connection. Credential attempts are reserved in a
     database-wide fixed window before password hashing, including failed attempts.
@@ -112,7 +113,16 @@ class AccountStore:
                 now = int(self.clock())
                 db.execute("INSERT INTO account_clock VALUES (1, ?)",
                            (max(now, latest) if latest is not None else now,))
-                db.execute("PRAGMA user_version = 2")
+            if version in (0, 1, 2):
+                # Earlier schemas lack idle deadlines. Revoke those sessions,
+                # preserving accounts, attempt budgets and the clock watermark.
+                db.execute("DROP TABLE account_sessions")
+                db.execute("CREATE TABLE account_sessions (token_hash BLOB PRIMARY KEY NOT NULL, "
+                           "account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, "
+                           "expires_at INTEGER NOT NULL, idle_expires_at INTEGER NOT NULL)")
+                db.execute("CREATE INDEX account_session_expiry ON account_sessions(expires_at)")
+                db.execute("CREATE INDEX account_session_idle_expiry ON account_sessions(idle_expires_at)")
+                db.execute("PRAGMA user_version = 3")
             elif version != _SCHEMA:
                 raise AccountError("Unsupported account database version.")
             self._observe_clock(db)
@@ -139,7 +149,8 @@ class AccountStore:
             db.execute("DELETE FROM account_sessions")
             return None
         db.execute("UPDATE account_clock SET last_seen = ? WHERE id = 1", (now,))
-        db.execute("DELETE FROM account_sessions WHERE expires_at <= ?", (now,))
+        db.execute("DELETE FROM account_sessions WHERE expires_at <= ? OR idle_expires_at <= ?",
+                   (now, now))
         return now
 
     def _reserve(self, operation):
@@ -191,8 +202,8 @@ class AccountStore:
         with self._transaction() as db:
             now = self._observe_clock(db)
             if now is not None:
-                db.execute("INSERT INTO account_sessions VALUES (?, ?, ?)",
-                           (_token_hash(token), row[0], now + _SESSION_SECONDS))
+                db.execute("INSERT INTO account_sessions VALUES (?, ?, ?, ?)",
+                           (_token_hash(token), row[0], now + _SESSION_SECONDS, now + _IDLE_SECONDS))
         if now is None:
             raise RateLimited("Local clock moved backwards. Try again later.")
         return Login(Account(row[0], username), token)
@@ -208,6 +219,9 @@ class AccountStore:
             row = db.execute("SELECT a.id, a.username FROM accounts a JOIN account_sessions s "
                              "ON a.id = s.account_id WHERE s.token_hash = ? AND s.expires_at > ?",
                              (digest, now)).fetchone()
+            if row is not None:
+                db.execute("UPDATE account_sessions SET idle_expires_at = min(expires_at, ?) "
+                           "WHERE token_hash = ?", (now + _IDLE_SECONDS, digest))
         return Account(*row) if row else None
 
     def logout(self, token):

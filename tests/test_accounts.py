@@ -73,7 +73,10 @@ class AccountStoreTests(unittest.TestCase):
         self.assertNotEqual(one.token, two.token)
         self.store.logout(one.token)
         self.assertIsNone(self.store.account_for(one.token))
-        self.now += 8 * 60 * 60 - 1
+        for _ in range(31):
+            self.now += 900
+            self.assertEqual(self.store.account_for(two.token), two.account)
+        self.now += 899
         self.assertEqual(self.store.account_for(two.token), two.account)
         self.now += 1
         self.assertIsNone(self.store.account_for(two.token))
@@ -119,7 +122,11 @@ class AccountStoreTests(unittest.TestCase):
         first = self.store.login("first", PASSWORD)
         self.now += 60
         second = self.store.login("first", PASSWORD)
-        self.now += 8 * 60 * 60 - 60
+        for _ in range(31):
+            self.now += 900
+            self.assertEqual(self.store.account_for(first.token), first.account)
+            self.assertEqual(self.store.account_for(second.token), second.account)
+        self.now += 840
         self.assertIsNone(self.store.account_for(first.token))
         self.assertEqual(self.store.account_for(second.token), second.account)
         self.now -= 1
@@ -178,5 +185,35 @@ class AccountStoreTests(unittest.TestCase):
         self.assertIsNone(migrated.account_for(old.token))
         self.assertEqual(migrated.login("first", PASSWORD).account, account)
         with closing(sqlite3.connect(self.path)) as db:
-            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 2)
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 3)
+            self.assertEqual(db.execute("SELECT attempts FROM credential_attempts WHERE operation = 'login'").fetchone()[0], 2)
+
+    def test_idle_expiry_is_per_session_and_persists_across_reopen(self):
+        account = self.store.register("first", PASSWORD)
+        inactive = self.store.login("first", PASSWORD)
+        active = self.store.login("first", PASSWORD)
+        self.now += 1799
+        self.assertEqual(self.store.account_for(active.token), account)
+        self.now += 1
+        reopened = AccountStore(self.path, clock=lambda: self.now)
+        self.assertIsNone(reopened.account_for(inactive.token))
+        self.assertEqual(reopened.account_for(active.token), account)
+        self.now += 1800
+        self.assertIsNone(reopened.account_for(active.token))
+        self.now -= 1
+        self.assertIsNone(self.store.account_for(active.token))
+
+    def test_v2_migration_preserves_accounts_and_revokes_sessions(self):
+        account = self.store.register("first", PASSWORD)
+        old = self.store.login("first", PASSWORD)
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute("DROP INDEX account_session_idle_expiry")
+            db.execute("ALTER TABLE account_sessions DROP COLUMN idle_expires_at")
+            db.execute("PRAGMA user_version = 2")
+            db.commit()
+        migrated = AccountStore(self.path, clock=lambda: self.now)
+        self.assertIsNone(migrated.account_for(old.token))
+        self.assertEqual(migrated.login("first", PASSWORD).account, account)
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 3)
             self.assertEqual(db.execute("SELECT attempts FROM credential_attempts WHERE operation = 'login'").fetchone()[0], 2)

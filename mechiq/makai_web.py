@@ -3,8 +3,10 @@ import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
+import sqlite3
 from pathlib import Path
 
+from mechiq.account_http import ACCOUNT_ROUTES, AccountHTTP, open_private_store
 from mechiq.makai_api import CaseStore, RequestError
 from mechiq.mech_chat import ChatService
 from mechiq.mech_model import OllamaProvider
@@ -42,8 +44,9 @@ class MakaiServer(ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self, port=8765, photo_dir=PHOTO_CACHE, provider=None, search_provider=None,
-                 *, store=None):
+                 *, store=None, account_store=None):
         self.store = store if store is not None else CaseStore()
+        self.accounts = AccountHTTP(account_store) if account_store is not None else None
         self.chat = ChatService(self.store, provider, search_provider)
         self.photo_dir = Path(photo_dir)
         self._model_ready = None
@@ -149,7 +152,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.headers.get_all("Origin") != ["http://" + self.server.host]):
             self._json(403, {"error": "Only same-origin local requests are accepted."})
             return
-        if self.path not in ("/api/session", "/api/action", "/api/chat", "/api/chat/cancel"):
+        if ((self.path not in ("/api/session", "/api/action", "/api/chat", "/api/chat/cancel")
+             and self.path not in ACCOUNT_ROUTES) or
+                (self.path in ACCOUNT_ROUTES and self.server.accounts is None)):
             self._json(404, {"error": "Not found."})
             return
         try:
@@ -168,6 +173,10 @@ class Handler(BaseHTTPRequestHandler):
             if len(body) != length:
                 raise RequestError("Incomplete request.")
             payload = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_pairs)
+            if self.path in ACCOUNT_ROUTES:
+                status, result = self.server.accounts.handle(self.path, self.headers, payload, self.server.host)
+                self._json(status, result)
+                return
             if self.path == "/api/session":
                 result = self.server.store.create(payload)
                 result.update(self.server.readiness())
@@ -190,6 +199,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--account-db", help="Optional private local account database outside the checkout.")
     parser.add_argument("--photos", action="store_true", help="Download licensed public photos once before starting.")
     parser.add_argument("--model", default=os.environ.get("MAKAI_MODEL") or None,
                         help="Installed local Ollama tag (or MAKAI_MODEL); cloud must be disabled.")
@@ -241,12 +251,18 @@ def main():
             except SearchError as exc:
                 print("Web search: " + str(exc))
         raise SystemExit(0 if ready and (search_provider is None or search_ready) else 1)
+    account_store = None
+    if args.account_db is not None:
+        try:
+            account_store = open_private_store(args.account_db)
+        except (ValueError, OSError, sqlite3.Error):
+            parser.error("Unable to open private account storage. See docs/account-api.md.")
     if args.photos:
         failed = download_all()
         if failed:
             print("Some photos are unavailable. Retry --photos later: " + ", ".join(failed), flush=True)
     with MakaiServer(args.port, provider=provider, search_provider=search_provider,
-                     store=CaseStore(policy=policy)) as server:
+                     store=CaseStore(policy=policy), account_store=account_store) as server:
         status = server.readiness(refresh=True)
         print(f"MAKAI local research preview: http://{server.host}", flush=True)
         print("Do not deploy this development server or use while driving.", flush=True)
