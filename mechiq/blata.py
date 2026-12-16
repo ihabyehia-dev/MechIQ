@@ -16,6 +16,7 @@ class RequestError(ValueError):
 
 _STATUS = "not_dispatched"
 _SCHEMA = 1
+_APPLICATION_ID = 0x4D424C54  # MBLT: format discriminator, not authentication.
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,8 +73,9 @@ class TransportStore:
             os.close(fd)
         with self._transaction() as db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
+            application_id = db.execute("PRAGMA application_id").fetchone()[0]
             if version == 0:
-                if db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone():
+                if application_id != 0 or db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone():
                     raise RequestError("Use a dedicated transport database.")
                 db.execute("""CREATE TABLE transport_requests (
                     id TEXT PRIMARY KEY NOT NULL, owner_id INTEGER NOT NULL,
@@ -83,7 +85,10 @@ class TransportStore:
                     created_at TEXT NOT NULL,
                     status TEXT NOT NULL CHECK(status = 'not_dispatched'))""")
                 db.execute("CREATE INDEX transport_owner ON transport_requests(owner_id, created_at, id)")
+                db.execute(f"PRAGMA application_id = {_APPLICATION_ID}")
                 db.execute("PRAGMA user_version = 1")
+            elif application_id != _APPLICATION_ID:
+                raise RequestError("Use a dedicated transport database; unmarked databases require explicit migration.")
             elif version != _SCHEMA:
                 raise RequestError("Unsupported transport database version.")
 
@@ -115,7 +120,8 @@ class TransportStore:
         return TransportRequest(request_id, owner_id, *values, created_at)
 
     def get(self, owner_id, request_id):
-        with self._transaction() as db:
+        # A single SELECT needs no reserved writer lock.
+        with closing(sqlite3.connect(self.path)) as db:
             row = db.execute("""SELECT id, owner_id, pickup, destination, vehicle, contact,
                                 created_at, status FROM transport_requests
                                 WHERE owner_id = ? AND id = ?""",
