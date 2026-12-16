@@ -98,7 +98,7 @@ def minimize_query(value):
     value = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", " ", value)
     # Remove a spaced letter prefix together with its number before phone redaction.
     value = re.sub(r"\b(?:plate|registration)(?:\s+(?:number|no\.?))?\s*[:#=]?\s*"
-                   r"[A-Z]{1,3}\s+[0-9]{3,8}(?![\w-]|\s+[0-9])",
+                   r"[A-Z]{1,3}\s+\d{3,8}(?![\w-]|\s+\d)",
                    " ", value, flags=re.I)
     def redact_number(match):
         candidate = match.group().strip()
@@ -108,7 +108,7 @@ def minimize_query(value):
         return " "
     value = re.sub(r"(?<!\w)\+?\d[\d ()-]{6,}\d(?!\w)", redact_number, value)
     value = re.sub(r"\b(?:plate|registration)(?:\s+(?:number|no\.?))?\s*[:#=]?\s*"
-                   r"(?=[A-Z0-9-]*\d)[A-Z0-9-]{4,16}\b", " ", value, flags=re.I)
+                   r"(?=[A-Z\d-]*\d)[A-Z\d-]{4,16}\b", " ", value, flags=re.I)
     value = re.sub(r"\b(?:vin|plate|registration)(?:\s+(?:number|no\.?))?\s*[:#=]\s*\S+",
                    " ", value, flags=re.I)
     value = re.sub(r"[\x00-\x1f\x7f]", " ", value)

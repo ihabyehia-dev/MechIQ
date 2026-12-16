@@ -38,5 +38,25 @@ class PlatePrivacyTests(unittest.TestCase):
                              ["2012-2015 Toyota Lebanon recalls"])
 
 
+    def test_unicode_decimal_plates_are_removed_from_outbound_query(self):
+        provider = BraveSearchProvider("synthetic-test-key")
+        for digits in ("\u0661\u0662\u0663\u0664\u0665", "\u06f1\u06f2\u06f3\u06f4\u06f5"):
+            for label in (f"plate {digits}", f"plate AB{digits}", f"plate: AB {digits}",
+                          f"registration no. AB-{digits}"):
+                with self.subTest(label=label):
+                    with patch("mechiq.mech_search.http.client.HTTPSConnection") as factory:
+                        connection = factory.return_value
+                        connection.getresponse.return_value.status = 200
+                        connection.getresponse.return_value.read.return_value = b'{"web":{"results":[]}}'
+                        self.assertEqual(provider.search(f"2012-2015 Toyota Lebanon {label} recalls"), [])
+                        path = connection.request.call_args.args[1]
+                        self.assertEqual(parse_qs(urlsplit(path).query)["q"],
+                                         ["2012-2015 Toyota Lebanon recalls"])
+
+    def test_unlabelled_multilingual_context_is_preserved(self):
+        query = "Toyota \u0662\u0660\u0661\u0665 \u0645\u0634\u0643\u0644\u0629 recalls"
+        self.assertEqual(minimize_query(query), query)
+
+
 if __name__ == "__main__":
     unittest.main()
