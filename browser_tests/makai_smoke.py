@@ -23,6 +23,7 @@ from playwright.sync_api import Browser, Page, expect, sync_playwright
 from mechiq.makai_photos import CATALOG
 from mechiq.makai_api import CaseStore
 from mechiq.makai_web import MakaiServer
+from browser_tests.account_smoke import check_account_api
 
 WELCOME = "Hi, I’m MECH AI. Ask me anything about cars."
 SOURCE_ID = "src_12abcd34ef56"
@@ -1022,6 +1023,7 @@ def run() -> None:
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(**launch_options)
                 try:
+                    check_account_api(browser)
                     errors = []
                     page = browser.new_page(viewport={"width": 1440, "height": 1000})
                     page.set_default_timeout(10000)
