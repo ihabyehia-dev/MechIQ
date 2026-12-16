@@ -113,3 +113,70 @@ class AccountStoreTests(unittest.TestCase):
             AccountStore(self.path)
         with closing(sqlite3.connect(self.path)) as db:
             self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 99)
+
+    def test_expired_session_cannot_reappear_after_clock_rollback(self):
+        self.store.register("first", PASSWORD)
+        first = self.store.login("first", PASSWORD)
+        self.now += 60
+        second = self.store.login("first", PASSWORD)
+        self.now += 8 * 60 * 60 - 60
+        self.assertIsNone(self.store.account_for(first.token))
+        self.assertEqual(self.store.account_for(second.token), second.account)
+        self.now -= 1
+        other = AccountStore(self.path, clock=lambda: self.now)
+        self.assertIsNone(other.account_for(first.token))
+        self.assertIsNone(other.account_for(second.token))
+        self.now += 1
+        self.assertIsNone(self.store.account_for(second.token))
+        fresh = self.store.login("first", PASSWORD)
+        self.assertEqual(other.account_for(fresh.token), fresh.account)
+
+    def test_rollback_during_login_commits_revocation(self):
+        self.store.register("first", PASSWORD)
+        first = self.store.login("first", PASSWORD)
+        from mechiq.accounts import _derive
+
+        def rollback(password, salt):
+            self.now -= 1
+            return _derive(password, salt)
+
+        with patch("mechiq.accounts._derive", side_effect=rollback):
+            with self.assertRaises(RateLimited):
+                self.store.login("first", PASSWORD)
+        self.now += 1
+        self.assertIsNone(self.store.account_for(first.token))
+
+    def test_rollback_does_not_reset_persistent_attempt_budget(self):
+        with patch("mechiq.accounts._derive", return_value=b"x" * 32) as derive:
+            for _ in range(10):
+                with self.assertRaises(AccountError):
+                    self.store.login("unknown", PASSWORD)
+            self.now += 30
+            with self.assertRaises(RateLimited):
+                self.store.login("unknown", PASSWORD)
+            self.now -= 31
+            other = AccountStore(self.path, clock=lambda: self.now)
+            with self.assertRaises(RateLimited):
+                other.login("unknown", PASSWORD)
+            self.now += 31
+            with self.assertRaises(RateLimited):
+                other.login("unknown", PASSWORD)
+            self.assertEqual(derive.call_count, 10)
+            self.now += 30
+            with self.assertRaisesRegex(AccountError, "Invalid username or password"):
+                other.login("unknown", PASSWORD)
+            self.assertEqual(derive.call_count, 11)
+
+    def test_v1_migration_preserves_accounts_and_revokes_legacy_sessions(self):
+        account = self.store.register("first", PASSWORD)
+        old = self.store.login("first", PASSWORD)
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute("DROP TABLE account_clock")
+            db.execute("PRAGMA user_version = 1")
+            db.commit()
+        migrated = AccountStore(self.path, clock=lambda: self.now)
+        self.assertIsNone(migrated.account_for(old.token))
+        self.assertEqual(migrated.login("first", PASSWORD).account, account)
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 2)
+            self.assertEqual(db.execute("SELECT attempts FROM credential_attempts WHERE operation = 'login'").fetchone()[0], 2)

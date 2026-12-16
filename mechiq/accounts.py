@@ -35,7 +35,7 @@ class Login:
     token: str = field(repr=False)
 
 
-_SCHEMA = 1
+_SCHEMA = 2
 _SESSION_SECONDS = 8 * 60 * 60
 _WINDOW_SECONDS = 60
 _LIMITS = {"register": 5, "login": 10}
@@ -74,6 +74,9 @@ class AccountStore:
     Each operation owns its connection. Credential attempts are reserved in a
     database-wide fixed window before password hashing, including failed attempts.
     This intentionally conservative budget is for the single-machine preview.
+    A persisted clock high-water mark is shared across connections and restarts.
+    A detected rollback revokes all sessions and blocks new credential attempts
+    until the clock catches up; it never resets the existing attempt budgets.
     """
     def __init__(self, path, *, clock=time.time):
         self.path = Path(path).absolute()
@@ -99,9 +102,20 @@ class AccountStore:
                 db.execute("CREATE INDEX account_session_expiry ON account_sessions(expires_at)")
                 db.execute("CREATE TABLE credential_attempts (operation TEXT PRIMARY KEY, "
                            "window_start INTEGER NOT NULL, attempts INTEGER NOT NULL)")
-                db.execute("PRAGMA user_version = 1")
+            if version in (0, 1):
+                # Version 1 did not track observed time. Revoke legacy tokens
+                # rather than guessing whether they already expired.
+                db.execute("DELETE FROM account_sessions")
+                db.execute("CREATE TABLE account_clock (id INTEGER PRIMARY KEY CHECK(id = 1), "
+                           "last_seen INTEGER NOT NULL)")
+                latest = db.execute("SELECT max(window_start) FROM credential_attempts").fetchone()[0]
+                now = int(self.clock())
+                db.execute("INSERT INTO account_clock VALUES (1, ?)",
+                           (max(now, latest) if latest is not None else now,))
+                db.execute("PRAGMA user_version = 2")
             elif version != _SCHEMA:
                 raise AccountError("Unsupported account database version.")
+            self._observe_clock(db)
 
     @contextmanager
     def _transaction(self):
@@ -116,20 +130,39 @@ class AccountStore:
             else:
                 db.commit()
 
-    def _reserve(self, operation):
+    def _observe_clock(self, db):
+        # Sample under BEGIN IMMEDIATE so concurrent callers cannot publish an
+        # earlier observation after a later one. Persist expiry before returning.
         now = int(self.clock())
+        last = db.execute("SELECT last_seen FROM account_clock WHERE id = 1").fetchone()[0]
+        if now < last:
+            db.execute("DELETE FROM account_sessions")
+            return None
+        db.execute("UPDATE account_clock SET last_seen = ? WHERE id = 1", (now,))
+        db.execute("DELETE FROM account_sessions WHERE expires_at <= ?", (now,))
+        return now
+
+    def _reserve(self, operation):
+        denied = False
         with self._transaction() as db:
-            row = db.execute("SELECT window_start, attempts FROM credential_attempts WHERE operation = ?",
-                             (operation,)).fetchone()
-            if row is None or now >= row[0] + _WINDOW_SECONDS:
-                db.execute("INSERT INTO credential_attempts VALUES (?, ?, 1) "
-                           "ON CONFLICT(operation) DO UPDATE SET window_start = excluded.window_start, attempts = 1",
-                           (operation, now))
+            now = self._observe_clock(db)
+            if now is None:
+                denied = True
             else:
-                if row[1] >= _LIMITS[operation]:
-                    raise RateLimited("Too many local account attempts. Try again later.")
-                db.execute("UPDATE credential_attempts SET attempts = attempts + 1 WHERE operation = ?",
-                           (operation,))
+                row = db.execute("SELECT window_start, attempts FROM credential_attempts WHERE operation = ?",
+                                 (operation,)).fetchone()
+                if row is None or now >= row[0] + _WINDOW_SECONDS:
+                    db.execute("INSERT INTO credential_attempts VALUES (?, ?, 1) "
+                               "ON CONFLICT(operation) DO UPDATE SET window_start = excluded.window_start, attempts = 1",
+                               (operation, now))
+                elif row[1] >= _LIMITS[operation]:
+                    denied = True
+                else:
+                    db.execute("UPDATE credential_attempts SET attempts = attempts + 1 WHERE operation = ?",
+                               (operation,))
+        # Commit revocation/clock observation even when the attempt is denied.
+        if denied:
+            raise RateLimited("Too many local account attempts or clock moved backwards. Try again later.")
 
     def register(self, username, password):
         username, password = _username(username), _password(password)
@@ -155,11 +188,13 @@ class AccountStore:
         if row is None or not matches:
             raise AccountError("Invalid username or password.")
         token = secrets.token_urlsafe(32)
-        now = int(self.clock())
         with self._transaction() as db:
-            db.execute("DELETE FROM account_sessions WHERE expires_at <= ?", (now,))
-            db.execute("INSERT INTO account_sessions VALUES (?, ?, ?)",
-                       (_token_hash(token), row[0], now + _SESSION_SECONDS))
+            now = self._observe_clock(db)
+            if now is not None:
+                db.execute("INSERT INTO account_sessions VALUES (?, ?, ?)",
+                           (_token_hash(token), row[0], now + _SESSION_SECONDS))
+        if now is None:
+            raise RateLimited("Local clock moved backwards. Try again later.")
         return Login(Account(row[0], username), token)
 
     def account_for(self, token):
@@ -167,13 +202,17 @@ class AccountStore:
         if digest is None:
             return None
         with self._transaction() as db:
+            now = self._observe_clock(db)
+            if now is None:
+                return None
             row = db.execute("SELECT a.id, a.username FROM accounts a JOIN account_sessions s "
                              "ON a.id = s.account_id WHERE s.token_hash = ? AND s.expires_at > ?",
-                             (digest, int(self.clock()))).fetchone()
+                             (digest, now)).fetchone()
         return Account(*row) if row else None
 
     def logout(self, token):
         digest = _token_hash(token)
         if digest is not None:
             with self._transaction() as db:
+                self._observe_clock(db)
                 db.execute("DELETE FROM account_sessions WHERE token_hash = ?", (digest,))
