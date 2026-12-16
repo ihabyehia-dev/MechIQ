@@ -20,7 +20,17 @@ export async function request(path, payload, timeout = 12000, signal = null) {
     });
     let result;
     try {result = await response.json();}
-    catch {throw new Error("The server returned an unreadable response. Please retry.");}
+    catch {
+      if (controller.signal.aborted) throw controller.signal.reason;
+      throw new Error("The server returned an unreadable response. Please retry.");
+    }
+    if (controller.signal.aborted) throw controller.signal.reason;
+    // Every local endpoint returns a JSON object, never a scalar or array.
+    // Do not pass malformed success values to the case state or infer recovery.
+    if (result === null || typeof result !== "object" || Array.isArray(result)) {
+      if (response.ok) throw new Error("The server returned an unreadable response. Please retry.");
+      result = {};
+    }
     if (!response.ok) {
       const error = new Error(typeof result.error === "string" ? result.error : "Request failed. Please retry.");
       error.status = response.status;
