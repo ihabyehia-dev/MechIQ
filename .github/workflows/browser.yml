@@ -17,6 +17,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
+      - name: Test local API transport
+        run: node --test browser_tests/case_client_contract.mjs
       - name: Install pinned browser test tool
         run: python -m pip install playwright==1.66.0
       - name: Install Chromium
