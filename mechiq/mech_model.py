@@ -9,6 +9,7 @@ from typing import Protocol
 import unicodedata
 
 from mechiq.interview import next_step
+from mechiq.model_json import decode_model_object, unique_object as unique_object
 
 
 ROUTES = ("education", "diagnostic", "correction", "navigation", "greeting",
@@ -94,15 +95,6 @@ class ModelError(RuntimeError):
 
 class ModelProvider(Protocol):
     def complete(self, messages: list[dict[str, str]]) -> dict: ...
-
-
-def unique_object(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError("Duplicate model response key.")
-        result[key] = value
-    return result
 
 
 def _quoted_value(value, quote):
@@ -225,7 +217,7 @@ class OllamaProvider:
             watcher = Thread(target=abort_when_cancelled, daemon=True)
             watcher.start()
         try:
-            body = None if payload is None else json.dumps(payload, ensure_ascii=True).encode("utf-8")
+            body = None if payload is None else json.dumps(payload, ensure_ascii=True, allow_nan=False).encode("utf-8")
             connection.request(method, path, body=body, headers={"Content-Type": "application/json"})
             response = connection.getresponse()
             if response.status != 200:
@@ -235,7 +227,7 @@ class OllamaProvider:
                 raise ModelError("Local model response exceeded the limit.")
             if cancel_event is not None and cancel_event.is_set():
                 raise ModelError("Generation cancelled.")
-            return json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object)
+            return decode_model_object(raw.decode("utf-8"))
         except (OSError, http.client.HTTPException, ValueError, RecursionError) as exc:
             raise ModelError("Local model server is unavailable or returned invalid data.") from exc
         except AttributeError as exc:
@@ -286,6 +278,6 @@ class OllamaProvider:
         try:
             if response["done"] is not True or response.get("done_reason") == "length":
                 raise ModelError("Local model reply was incomplete.")
-            return json.loads(response["message"]["content"], object_pairs_hook=unique_object)
+            return decode_model_object(response["message"]["content"])
         except (KeyError, TypeError, ValueError, RecursionError) as exc:
             raise ModelError("Local model did not return structured JSON.") from exc
